@@ -1,6 +1,9 @@
-from config import STARTING_HP, STARTING_SP, STARTING_GOLD
+from config import (
+    STARTING_HP, STARTING_SP, STARTING_GOLD, STARTING_DEF, MAX_LIVES,
+    ATK_PER_LEVEL, RESPAWN_HP_RATIO, RESPAWN_SP_RATIO,
+)
 from data import levels
-from ui import input_teks, tampilkan_panel, console
+from ui import input_teks, tampilkan_panel, console, lives_text
 
 
 def create_player():
@@ -30,7 +33,7 @@ def create_player():
         "sp": STARTING_SP,
         "max_sp": STARTING_SP,
         "atk": 0,
-        "defense": 0,
+        "defense": STARTING_DEF,
         "gold": STARTING_GOLD,
         "exp": 0,
         "level": 1,
@@ -45,7 +48,10 @@ def create_player():
             {"name": "Mana Potion", "qty": 2},
         ],
         "defeated": [],
-        "adventure_stage": 0,
+        "adventure_stage": 0,   # jumlah stage yang sudah diselesaikan pada ekspedisi saat ini
+        "lives": MAX_LIVES,
+        "quests": {"active": [], "completed": []},
+        "boss": None,
     }
     console.print(f"\n[bold green]Selamat datang, {player['name']}![/bold green]")
     return player
@@ -57,9 +63,11 @@ def ensure_player_fields(player):
         "atk": 0, "defense": 0, "exp": 0, "level": 1,
         "level_name": "Novice", "events_found": 0,
         "defeated": [], "adventure_stage": 0,
+        "lives": MAX_LIVES, "boss": None,
     }
     for key, value in defaults.items():
         player.setdefault(key, value)
+    player.setdefault("quests", {"active": [], "completed": []})
     if isinstance(player.get("defeated"), set):
         player["defeated"] = list(player["defeated"])
     return player
@@ -85,18 +93,34 @@ def add_exp(player, amount):
         gained = player["level"] - old_level
         player["max_hp"] += 15 * gained
         player["max_sp"] += 8 * gained
+        player["atk"] += ATK_PER_LEVEL * gained
         player["hp"] = min(player["max_hp"], player["hp"] + 15 * gained)
         player["sp"] = min(player["max_sp"], player["sp"] + 8 * gained)
         console.print(
             f"[bold gold1]LEVEL UP![/bold gold1] "
-            f"{new_name} — HP/SP maksimum meningkat."
+            f"{new_name} — HP/SP maksimum dan ATK meningkat."
         )
+
+
+def lose_life(player):
+    """Dipanggil saat kalah. Return True jika masih hidup (diselamatkan), False jika mati."""
+    player["lives"] -= 1
+    player["adventure_stage"] = 0
+    if player["lives"] <= 0:
+        player["hp"] = 0
+        return False
+    player["hp"] = max(1, int(player["max_hp"] * RESPAWN_HP_RATIO))
+    player["sp"] = int(player["max_sp"] * RESPAWN_SP_RATIO)
+    return True
 
 
 def show_status(player):
     check_level(player)
+    done = len(player["quests"]["completed"])
+    active = len(player["quests"]["active"])
     tampilkan_panel(
         f"[bold]{player['name']}[/bold]  •  Level {player['level']} ({player['level_name']})\n"
+        f"Nyawa: {lives_text(player)}\n"
         f"EXP: {player['exp']}\n"
         f"HP: [green]{player['hp']} / {player['max_hp']}[/green]\n"
         f"SP: [cyan]{player['sp']} / {player['max_sp']}[/cyan]\n"
@@ -104,7 +128,8 @@ def show_status(player):
         f"Weapon: {player['weapon']}\n"
         f"Gold: [yellow]{player['gold']}[/yellow]\n"
         f"Enemies defeated: {player['kills']}  •  Bosses: {player['boss_kills']}\n"
-        f"Events discovered: {player['events_found']}",
+        f"Events discovered: {player['events_found']}\n"
+        f"Misi: {active} aktif  •  {done} selesai",
         judul="PLAYER STATUS",
         warna="cyan",
     )

@@ -38,6 +38,7 @@ def hitung_skor(player, result):
         + player.get("boss_kills", 0) * 500
         + player.get("gold", 0)
         + player.get("events_found", 0) * 25
+        + len(player.get("quests", {}).get("completed", [])) * 75
         + player.get("exp", 0)
         + (1000 if result == "Victory" else 0)
     )
@@ -50,6 +51,7 @@ def add_leaderboard(player, result):
         "kills": player.get("kills", 0),
         "boss_kills": player.get("boss_kills", 0),
         "events_found": player.get("events_found", 0),
+        "quests_done": len(player.get("quests", {}).get("completed", [])),
         "gold": player.get("gold", 0),
         "exp": player.get("exp", 0),
         "score": hitung_skor(player, result),
@@ -97,7 +99,7 @@ def search_player():
     for p in matches:
         tampilkan_panel(
             f"Score: {p['score']}\nKills: {p['kills']}\nBoss kills: {p['boss_kills']}\n"
-            f"Events: {p.get('events_found', 0)}\nResult: {p['result']}",
+            f"Events: {p.get('events_found', 0)}\nQuests: {p.get('quests_done', 0)}\nResult: {p['result']}",
             judul=p["name"],
             warna="cyan",
         )

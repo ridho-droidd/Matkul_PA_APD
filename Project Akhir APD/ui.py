@@ -39,33 +39,47 @@ def tampilkan_panel(teks, judul=None, warna="cyan"):
 def tampilkan_judul():
     console.clear()
     tampilkan_panel(
-        "[bold gold1]CHRONICLES OF THE FORGOTTEN[/bold gold1]\n"
+        "[bold gold1]An Average Adventure[/bold gold1]\n"
         "[dim]Every adventure leaves a legacy.[/dim]\n"
         "[italic cyan]A world of roads, ruins, and untold stories.[/italic cyan]",
-        judul="Endfield Group Project",
+        judul="ENDFIELD GROUP PROJECT  •  0.3",
         warna="gold1",
     )
 
 
-def tampilkan_status_ringkas(player, enemy=None):
+def lives_text(player):
+    """Representasi nyawa, misal ♥ ♥ atau ♥ ♡."""
+    from config import MAX_LIVES
+    lives = player.get("lives", MAX_LIVES)
+    return " ".join(["[red]♥[/red]"] * lives + ["[dim]♡[/dim]"] * (MAX_LIVES - lives))
+
+
+def tampilkan_status_ringkas(player, enemy=None, state=None):
     table = Table(box=box.SIMPLE, expand=True)
     table.add_column("Character", style="bold")
     table.add_column("HP")
     table.add_column("SP")
     table.add_column("Level")
+    table.add_column("Lives")
     table.add_column("Gold", justify="right")
     table.add_row(
         player["name"],
         f'{player["hp"]}/{player["max_hp"]}',
         f'{player["sp"]}/{player["max_sp"]}',
         str(player["level"]),
+        lives_text(player),
         str(player["gold"]),
     )
     console.print(table)
     if enemy:
+        extra = ""
+        if state and state.get("poison_turns", 0) > 0:
+            extra += f"  [green](Kamu terkena {state['poison_label']}: {state['poison_turns']} giliran)[/green]"
+        if state and state.get("charging"):
+            extra += "  [bold yellow](Sedang bersiap menyerang berat!)[/bold yellow]"
         console.print(
             f'[bold red]{enemy["name"]}[/bold red]  '
-            f'HP: [red]{enemy["current_hp"]}/{enemy["hp"]}[/red]'
+            f'HP: [red]{enemy["current_hp"]}/{enemy["hp"]}[/red]{extra}'
         )
 
 

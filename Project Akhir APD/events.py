@@ -1,19 +1,21 @@
 import random
-from data import potions, weapons, enemies
+from data import potions, weapons
 from inventori import add_item
-from battle import battle
+from battle import battle, pick_enemy
 from ui import pilih_menu, console, tampilkan_panel
 
 
 def random_event(player):
-    """Memilih satu event non-battle secara acak dan menjalankan konsekuensinya."""
+    """Memilih satu event acak dan menjalankan konsekuensinya.
+    Return 'peaceful', 'battle' (menang ambush), atau 'defeat'."""
     events = [
-        ("Roadside Shrine", roadside_shrine, 15),
-        ("Abandoned Chest", abandoned_chest, 20),
-        ("Wandering Merchant", wandering_merchant, 20),
-        ("Lost Traveller", lost_traveller, 15),
-        ("Hidden Trap", hidden_trap, 15),
-        ("Quiet Camp", quiet_camp, 15),
+        ("Roadside Shrine", roadside_shrine, 14),
+        ("Abandoned Chest", abandoned_chest, 18),
+        ("Wandering Merchant", wandering_merchant, 18),
+        ("Lost Traveller", lost_traveller, 14),
+        ("Hidden Trap", hidden_trap, 14),
+        ("Quiet Camp", quiet_camp, 10),
+        ("Ambush!", ambush_event, 12),
     ]
     title, handler, _ = random.choices(
         events, weights=[event[2] for event in events], k=1
@@ -76,20 +78,13 @@ def wandering_merchant(player):
         judul="TRAVELLING MERCHANT",
         warna="yellow",
     )
-    choices = [
-        "Health Potion — 30 Gold",
-        "Greater Health Potion — 60 Gold",
-        "Mana Potion — 40 Gold",
-        "Iron Sword — 120 Gold",
-        "Pergi",
-    ]
-    selected = pilih_menu("Apa yang ingin dibeli?", choices)
-    catalog = {
-        choices[0]: ("Health Potion", 30, "item"),
-        choices[1]: ("Greater Health Potion", 60, "item"),
-        choices[2]: ("Mana Potion", 40, "item"),
-        choices[3]: ("Iron Sword", 120, "weapon"),
-    }
+    catalog = {}
+    for name in ("Health Potion", "Greater Health Potion", "Mana Potion"):
+        catalog[f"{name} — {potions[name]['cost']} Gold"] = (name, potions[name]["cost"], "item")
+    catalog[f"Iron Sword — {weapons['Iron Sword']['price']} Gold"] = (
+        "Iron Sword", weapons["Iron Sword"]["price"], "weapon"
+    )
+    selected = pilih_menu("Apa yang ingin dibeli?", list(catalog) + ["Pergi"])
     if selected == "Pergi":
         console.print("[dim]Pedagang mengangguk dan melanjutkan perjalanannya.[/dim]")
         return "peaceful"
@@ -171,7 +166,7 @@ def quiet_camp(player):
 
 def ambush_event(player):
     """Encounter khusus: event berubah menjadi battle."""
-    enemy = random.choice(enemies)
+    enemy = pick_enemy(player.get("adventure_stage", 0) + 1, player)
     tampilkan_panel(
         "Suara ranting patah terdengar dari belakangmu. Sesuatu menyerang!",
         judul="AMBUSH!",

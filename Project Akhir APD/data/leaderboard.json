@@ -1,12 +1,13 @@
 [
     {
-        "name": "Ran",
-        "kills": 4,
-        "boss_kills": 0,
-        "events_found": 2,
-        "gold": 200,
-        "exp": 195,
-        "score": 845,
-        "result": "Defeat"
+        "name": "Alicia",
+        "kills": 7,
+        "boss_kills": 1,
+        "events_found": 8,
+        "quests_done": 1,
+        "gold": 437,
+        "exp": 635,
+        "score": 3547,
+        "result": "Victory"
     }
 ]
