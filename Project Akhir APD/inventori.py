@@ -1,127 +1,100 @@
-
 from data import weapons, potions
-from ui import pilih_menu
+from ui import pilih_menu, console, tampilkan_panel
+
+
+def jumlah_item(player, nama):
+    for item in player["inventory"]:
+        if item["name"] == nama:
+            return item["qty"]
+    return 0
+
+
+def add_item(player, item_name, amount=1):
+    if amount <= 0:
+        return
+    for item in player["inventory"]:
+        if item["name"] == item_name:
+            item["qty"] += amount
+            return
+    player["inventory"].append({"name": item_name, "qty": amount})
 
 
 def show_inventory(player):
-
-    print("\n========== INVENTORY ==========")
-
-    # MENAMPILKAN WEAPON
-    print("\nWEAPONS:")
-
-    if len(player["weapons"]) == 0:
-        print("Tidak memiliki weapon!")
-
-    else:
-        for weapon in player["weapons"]:
-            print("-", weapon)
-
-    print("\nEquipped Weapon:", player["weapon"])
-
-    # MENAMPILKAN POTION
-    print("\nPOTIONS:")
-
-    if len(player["inventory"]) == 0:
-        print("Tidak memiliki potion!")
-
-    else:
-        for item in player["inventory"]:
-            print(item["name"], "x", item["qty"])
-
-    print("===============================")
+    weapon_lines = []
+    for name in player["weapons"]:
+        marker = " [equipped]" if name == player["weapon"] else ""
+        weapon_lines.append(f"• {name}{marker}")
+    potion_lines = [
+        f"• {item['name']} x{item['qty']}"
+        for item in player["inventory"] if item["qty"] > 0
+    ]
+    tampilkan_panel(
+        "[bold]WEAPONS[/bold]\n" + ("\n".join(weapon_lines) or "Belum ada senjata.") +
+        "\n\n[bold]ITEMS[/bold]\n" + ("\n".join(potion_lines) or "Tas kosong."),
+        judul="INVENTORY",
+        warna="magenta",
+    )
 
 
 def use_potion(player):
+    available = [
+        item["name"] for item in player["inventory"]
+        if item["qty"] > 0 and item["name"] in potions
+    ]
+    if not available:
+        console.print("[yellow]Kamu tidak memiliki potion.[/yellow]")
+        return False
 
-    show_inventory(player)
+    choices = []
+    for name in available:
+        count = jumlah_item(player, name)
+        choices.append(f"{name} (x{count})")
+    choices.append("Kembali")
+    selected = pilih_menu("Pilih potion:", choices)
+    if selected == "Kembali":
+        return False
+    name = selected.split(" (x")[0]
+    potion = potions[name]
 
-    # MENGAMBIL DAFTAR POTION
-    potion_list = []
+    if "heal" in potion:
+        if player["hp"] >= player["max_hp"]:
+            console.print("[yellow]HP sudah penuh; potion tidak digunakan.[/yellow]")
+            return False
+        before = player["hp"]
+        player["hp"] = min(player["max_hp"], player["hp"] + potion["heal"])
+        restored = player["hp"] - before
+        console.print(f"[green]HP pulih {restored}.[/green]")
+    elif "restore" in potion:
+        if player["sp"] >= player["max_sp"]:
+            console.print("[yellow]SP sudah penuh; potion tidak digunakan.[/yellow]")
+            return False
+        before = player["sp"]
+        player["sp"] = min(player["max_sp"], player["sp"] + potion["restore"])
+        restored = player["sp"] - before
+        console.print(f"[cyan]SP pulih {restored}.[/cyan]")
 
     for item in player["inventory"]:
-
-        if item["name"] in potions and item["qty"] > 0:
-
-            potion_list.append(item["name"])
-
-    if len(potion_list) == 0:
-
-        print("Kamu tidak memiliki potion!")
-        return
-
-    potion_name = pilih_menu(
-        "Pilih potion yang ingin digunakan:",
-        potion_list + ["Kembali"]
-    )
-
-    if potion_name == "Kembali":
-        return
-
-    for item in player["inventory"]:
-
-        if item["name"] == potion_name:
-
-            # HEALTH POTION
-            if potion_name == "Health Potion" or potion_name == "Greater Health Potion":
-
-                if player["hp"] >= player["max_hp"]:
-
-                    print("HP kamu sudah penuh!")
-                    return
-
-                heal = potions[potion_name]["heal"]
-
-                player["hp"] += heal
-
-                if player["hp"] > player["max_hp"]:
-                    player["hp"] = player["max_hp"]
-
-                print("HP berhasil dipulihkan!")
-
-            # MANA POTION
-            elif potion_name == "Mana Potion":
-
-                if player["sp"] >= player["max_sp"]:
-
-                    print("SP kamu sudah penuh!")
-                    return
-
-                restore = potions[potion_name]["restore"]
-
-                player["sp"] += restore
-
-                if player["sp"] > player["max_sp"]:
-                    player["sp"] = player["max_sp"]
-
-                print("SP berhasil dipulihkan!")
-
-            # MENGURANGI JUMLAH POTION
+        if item["name"] == name:
             item["qty"] -= 1
-
-            if item["qty"] == 0:
+            if item["qty"] <= 0:
                 player["inventory"].remove(item)
-
-            return
-
-
-# MENAMBAHKAN ITEM
-def add_item(player, item_name, amount):
-
-    found = False
-
-    for item in player["inventory"]:
-
-        if item["name"] == item_name:
-
-            item["qty"] += amount
-
-            found = True
             break
+    return True
 
-    if found == False:
 
-        player["inventory"].append({
-            "name": item_name,
-            "qty": amount
-        })
+def equip_weapon(player):
+    owned = [name for name in player["weapons"] if name in weapons]
+    if not owned:
+        console.print("[yellow]Kamu belum memiliki weapon.[/yellow]")
+        return False
+    choices = [
+        f"{name} (+{weapons[name]['damage']} damage)"
+        for name in owned
+    ] + ["Kembali"]
+    selected = pilih_menu("Pilih weapon:", choices)
+    if selected == "Kembali":
+        return False
+    name = selected.split(" (+")[0]
+    player["weapon"] = name
+    console.print(f"[green]{name} berhasil digunakan.[/green]")
+    return True

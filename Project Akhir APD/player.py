@@ -1,99 +1,110 @@
-
+from config import STARTING_HP, STARTING_SP, STARTING_GOLD
 from data import levels
+from ui import input_teks, tampilkan_panel, console
 
 
-# MEMBUAT DATA PEMAIN
 def create_player():
-
-    print("\n================================")
-    print("       CREATE YOUR HERO")
-    print("================================")
-
+    tampilkan_panel(
+        "[bold]Your story begins with a name.[/bold]\n"
+        "[dim]Choose a name that will be remembered.[/dim]",
+        judul="CREATE YOUR HERO",
+        warna="gold1",
+    )
     while True:
-
-        name = input("Masukkan nama petualang: ").strip()
-
-        # STRING METHOD
-        name = name.title()
-
-        if name == "":
-            print("Nama tidak boleh kosong!")
-
-        elif len(name) < 3:
-            print("Nama minimal 3 karakter!")
-
-        else:
-            break
+        name = input_teks("Masukkan nama petualang")
+        if len(name) < 3:
+            console.print("[red]Nama minimal 3 karakter.[/red]")
+            continue
+        if len(name) > 18:
+            console.print("[red]Nama maksimal 18 karakter.[/red]")
+            continue
+        if not name.replace(" ", "").isalnum():
+            console.print("[red]Gunakan huruf dan angka saja (spasi diperbolehkan).[/red]")
+            continue
+        break
 
     player = {
-        "name": name,
-
-        # HP DAN SP
-        "hp": 200,
-        "max_hp": 200,
-        "sp": 100,
-        "max_sp": 100,
-
-        # RESOURCE
-        "gold": 100,
-
-        # STATISTIK
+        "name": name.title(),
+        "hp": STARTING_HP,
+        "max_hp": STARTING_HP,
+        "sp": STARTING_SP,
+        "max_sp": STARTING_SP,
+        "atk": 0,
+        "defense": 0,
+        "gold": STARTING_GOLD,
+        "exp": 0,
+        "level": 1,
+        "level_name": "Novice",
         "kills": 0,
         "boss_kills": 0,
-
-        # WEAPON
+        "events_found": 0,
         "weapon": "Wooden Sword",
         "weapons": ["Wooden Sword"],
-
-        # INVENTORY
         "inventory": [
             {"name": "Health Potion", "qty": 3},
-            {"name": "Mana Potion", "qty": 2}
+            {"name": "Mana Potion", "qty": 2},
         ],
-
-        # MUSUH YANG SUDAH DIKALAHKAN
-        "defeated": set()
+        "defeated": [],
+        "adventure_stage": 0,
     }
-
-    print("\nSelamat datang, {}!".format(name))
-    print("Petualanganmu akan segera dimulai!")
-
+    console.print(f"\n[bold green]Selamat datang, {player['name']}![/bold green]")
     return player
 
 
-# MENAMPILKAN STATUS PEMAIN
-def show_status(player):
-
-    print("\n========== PLAYER STATUS ==========")
-
-    print("Nama       :", player["name"])
-    print("Level      :", check_level(player))
-
-    print("HP         :", player["hp"], "/", player["max_hp"])
-    print("SP         :", player["sp"], "/", player["max_sp"])
-
-    print("Gold       :", player["gold"])
-    print("Weapon     :", player["weapon"])
-
-    print("Musuh kalah:", player["kills"])
-    print("Boss kalah :", player["boss_kills"])
-
-    print("===================================")
+def ensure_player_fields(player):
+    """Menambahkan field baru agar save lama tetap kompatibel."""
+    defaults = {
+        "atk": 0, "defense": 0, "exp": 0, "level": 1,
+        "level_name": "Novice", "events_found": 0,
+        "defeated": [], "adventure_stage": 0,
+    }
+    for key, value in defaults.items():
+        player.setdefault(key, value)
+    if isinstance(player.get("defeated"), set):
+        player["defeated"] = list(player["defeated"])
+    return player
 
 
-# MEMERIKSA LEVEL PEMAIN
 def check_level(player):
+    current = levels[0]
+    level_number = 1
+    for index, level in enumerate(levels):
+        if player["exp"] >= level["exp"]:
+            current = level
+            level_number = index + 1
+    player["level"] = level_number
+    player["level_name"] = current["name"]
+    return current["name"]
 
-    kills = player["kills"]
 
-    if kills >= 10:
-        return levels[3]
+def add_exp(player, amount):
+    old_level = player["level"]
+    player["exp"] += amount
+    new_name = check_level(player)
+    if player["level"] > old_level:
+        gained = player["level"] - old_level
+        player["max_hp"] += 15 * gained
+        player["max_sp"] += 8 * gained
+        player["hp"] = min(player["max_hp"], player["hp"] + 15 * gained)
+        player["sp"] = min(player["max_sp"], player["sp"] + 8 * gained)
+        console.print(
+            f"[bold gold1]LEVEL UP![/bold gold1] "
+            f"{new_name} — HP/SP maksimum meningkat."
+        )
 
-    elif kills >= 6:
-        return levels[2]
 
-    elif kills >= 3:
-        return levels[1]
-
-    else:
-        return levels[0]
+def show_status(player):
+    check_level(player)
+    tampilkan_panel(
+        f"[bold]{player['name']}[/bold]  •  Level {player['level']} ({player['level_name']})\n"
+        f"EXP: {player['exp']}\n"
+        f"HP: [green]{player['hp']} / {player['max_hp']}[/green]\n"
+        f"SP: [cyan]{player['sp']} / {player['max_sp']}[/cyan]\n"
+        f"ATK bonus: {player['atk']}  •  DEF: {player['defense']}\n"
+        f"Weapon: {player['weapon']}\n"
+        f"Gold: [yellow]{player['gold']}[/yellow]\n"
+        f"Enemies defeated: {player['kills']}  •  Bosses: {player['boss_kills']}\n"
+        f"Events discovered: {player['events_found']}",
+        judul="PLAYER STATUS",
+        warna="cyan",
+    )

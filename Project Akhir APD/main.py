@@ -1,115 +1,119 @@
-
+import random
 from data import enemies, boss
-from player import create_player
+from player import create_player, show_status, ensure_player_fields
 from battle import battle, preparation
 from leaderboard import leaderboard_menu, add_leaderboard
-from ui import pilih_menu
+from events import random_event, ambush_event
+from ui import pilih_menu, tampilkan_judul, tampilkan_panel, console
+from config import ADVENTURE_STAGES, ENCOUNTER_WEIGHTS
 
 
-# MEMULAI PETUALANGAN
+def run_random_encounter(player):
+    """Random encounter: battle atau event non-combat."""
+    encounter = random.choices(
+        ["battle", "event"],
+        weights=[
+            ENCOUNTER_WEIGHTS["battle"],
+            ENCOUNTER_WEIGHTS["event"],
+        ],
+        k=1,
+    )[0]
+
+    if encounter == "battle":
+        enemy = random.choice(enemies)
+        return "won" if battle(player, enemy) else "defeat"
+
+    result = random_event(player)
+    if result == "battle":
+        return "won"
+    if result == "defeat" or player["hp"] <= 0:
+        return "defeat"
+    return "event"
+
+
+def adventure_report(player, result):
+    tampilkan_panel(
+        f"Adventurer: [bold]{player['name']}[/bold]\n"
+        f"Result: [bold]{result}[/bold]\n"
+        f"Enemies defeated: {player['kills']}\n"
+        f"Bosses defeated: {player['boss_kills']}\n"
+        f"Events discovered: {player['events_found']}\n"
+        f"EXP: {player['exp']}\n"
+        f"Gold: {player['gold']}",
+        judul="ADVENTURE REPORT",
+        warna="gold1" if result == "Victory" else "red",
+    )
+
+
 def start_adventure():
-
     player = create_player()
-
     result = "Defeat"
 
-    print("\n================================")
-    print("       ADVENTURE BEGINS.")
-    print("================================")
+    tampilkan_panel(
+        "Jalan di hadapanmu bercabang menjadi banyak kemungkinan.\n"
+        "Ada monster, orang asing, harta karun, dan bahaya yang belum diketahui.",
+        judul="THE JOURNEY BEGINS",
+        warna="gold1",
+    )
 
-    # MELAWAN MUSUH BIASA
-    for enemy in enemies:
+    for stage in range(1, ADVENTURE_STAGES + 1):
+        player["adventure_stage"] = stage
+        tampilkan_panel(
+            f"Chapter Route  •  Stage {stage}/{ADVENTURE_STAGES}\n"
+            "Perjalanan berlanjut...",
+            judul="THE FORGOTTEN ROAD",
+            warna="cyan",
+        )
 
-        won = battle(player, enemy)
-
-        # JIKA PEMAIN KALAH
-        if not won:
-
+        outcome = run_random_encounter(player)
+        if outcome == "defeat" or player["hp"] <= 0:
             result = "Defeat"
             break
 
-        # MENU PERSIAPAN
-        lanjut = preparation(player)
-
-        # JIKA PEMAIN MENYERAH
-        if not lanjut:
-
+        # Preparation diberikan setelah battle maupun event agar ritme perjalanan tidak monoton.
+        if not preparation(player):
             result = "Abandoned"
             break
-
-    # JIKA SEMUA MUSUH BIASA BERHASIL DIKALAHKAN
     else:
+        tampilkan_panel(
+            "Di ujung perjalanan, bayangan raksasa menutupi langit.\n"
+            "Ancient Dragon telah menunggumu.",
+            judul="FINAL ENCOUNTER",
+            warna="red",
+        )
+        won = battle(player, boss, is_boss=True)
+        result = "Victory" if won else "Defeat"
 
-        print("\nSemua musuh berhasil dikalahkan.")
-        print("Bersiaplah menghadapi FINAL BOSS.")
-
-        won = battle(player, boss, True)
-
-        if won:
-
-            result = "Victory"
-
-            print("\n================================")
-            print("       YOU ARE A LEGEND.")
-            print("================================")
-
-        else:
-
-            result = "Defeat"
-
-    # MENYIMPAN HASIL PETUALANGAN
     add_leaderboard(player, result)
-
-    # LAPORAN PETUALANGAN
-    print("\n========== ADVENTURE REPORT ==========")
-
-    print("Nama       :", player["name"])
-    print("Hasil      :", result)
-    print("Musuh kalah:", player["kills"])
-    print("Boss kalah :", player["boss_kills"])
-    print("Gold       :", player["gold"])
-
-    print("======================================")
+    adventure_report(player, result)
+    console.input("\n[dim]Tekan Enter untuk kembali ke menu utama...[/dim]")
 
 
-# MENU UTAMA
 def main():
-
-    print("\n========================================")
-    print("      LEGENDS OF THE LOST KINGDOM")
-    print("========================================")
-
     while True:
-
-        print("\nSelamat datang, petualang.")
-        print("Dunia menantikan kisah kepahlawananmu.")
+        tampilkan_judul()
+        console.print("[bold]Selamat datang, petualang.[/bold]")
+        console.print("[dim]Dunia menantikan kisah yang akan kamu tinggalkan.[/dim]\n")
 
         choice = pilih_menu(
             "Pilih menu utama:",
-            [
-                "Mulai Petualangan Baru",
-                "Lihat Leaderboard",
-                "Keluar"
-            ]
+            ["Mulai Petualangan Baru", "Lihat Leaderboard", "Keluar"],
         )
-
         if choice == "Mulai Petualangan Baru":
-
             start_adventure()
-
         elif choice == "Lihat Leaderboard":
-
             leaderboard_menu()
-
-        elif choice == "Keluar":
-
-            print("\nTerima kasih telah bermain.")
-            print("Sampai jumpa, petualang.")
-
+        else:
+            tampilkan_panel(
+                "[bold gold1]May your legacy never fade.[/bold gold1]",
+                judul="UNTIL WE MEET AGAIN",
+                warna="gold1",
+            )
             break
 
 
-# MENJALANKAN PROGRAM
 if __name__ == "__main__":
-
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Game dihentikan. Sampai jumpa, petualang.[/yellow]")

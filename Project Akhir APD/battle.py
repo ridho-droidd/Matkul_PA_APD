@@ -1,217 +1,136 @@
-
+from copy import deepcopy
 from data import skills, weapons
-from inventori import show_inventory, use_potion, add_item
-from player import show_status
-from ui import pilih_menu
+from inventori import use_potion, add_item
+from player import show_status, add_exp
+from ui import pilih_menu, console, tampilkan_panel, tampilkan_status_ringkas
 
 
 def battle(player, enemy, is_boss=False):
+    foe = deepcopy(enemy)
+    foe["current_hp"] = foe["hp"]
+    tampilkan_panel(
+        f"[bold red]{foe['name']}[/bold red] menghadang perjalananmu!\n"
+        f"HP: {foe['hp']}  •  ATK: {foe['damage']}",
+        judul="BATTLE START",
+        warna="red",
+    )
 
-    enemy_hp = enemy["hp"]
-
-    print("\n================================")
-    print("         BATTLE START.")
-    print("================================")
-
-    print(enemy["name"], "muncul.")
-
-    while enemy_hp > 0 and player["hp"] > 0:
-
-        print("\n--------------------------------")
-        print(player["name"], "HP:", player["hp"])
-        print(player["name"], "SP:", player["sp"])
-        print(enemy["name"], "HP:", enemy_hp)
-        print("--------------------------------")
-
+    while foe["current_hp"] > 0 and player["hp"] > 0:
+        tampilkan_status_ringkas(player, foe)
         choice = pilih_menu(
-            "Pilih tindakan:",
-            [
-                "Attack",
-                "Skill",
-                "Open Inventory",
-                "Give Up"
-            ]
+            "Giliranmu — pilih tindakan:",
+            ["Attack", "Skill", "Open Inventory", "Check Status", "Give Up"],
         )
+        used_turn = False
 
-        # ATTACK
         if choice == "Attack":
+            weapon_damage = weapons.get(player["weapon"], {}).get("damage", 0)
+            damage = max(1, 20 + weapon_damage + player.get("atk", 0) - foe.get("defense", 0))
+            foe["current_hp"] = max(0, foe["current_hp"] - damage)
+            console.print(f"[green]Kamu menyerang {foe['name']} dan memberi {damage} damage.[/green]")
+            used_turn = True
 
-            weapon_name = player["weapon"]
-
-            if weapon_name not in weapons:
-                print("Weapon tidak ditemukan.")
-                continue
-
-            damage = 20 + weapons[weapon_name]["damage"]
-
-            enemy_hp -= damage
-
-            print("\nKamu menyerang", enemy["name"])
-            print("Damage:", damage)
-
-        # SKILL
         elif choice == "Skill":
-
-            skill_names = list(skills.keys())
-
-            skill_choice = pilih_menu(
+            skill_names = list(skills)
+            selected = pilih_menu(
                 "Pilih skill:",
-                skill_names + ["Kembali"]
-            )
-
-            if skill_choice == "Kembali":
-                continue
-
-            skill = skills[skill_choice]
-
-            if player["sp"] < skill["cost"]:
-
-                print("SP kamu tidak cukup.")
-                continue
-
-            player["sp"] -= skill["cost"]
-
-            enemy_hp -= skill["damage"]
-
-            print("\nKamu menggunakan", skill_choice)
-            print("Damage:", skill["damage"])
-
-        # INVENTORY
-        elif choice == "Open Inventory":
-
-            use_potion(player)
-
-        # GIVE UP
-        elif choice == "Give Up":
-
-            print("\nYou can't escape brochacho.")
-
-        # CEK MUSUH KALAH
-        if enemy_hp <= 0:
-
-            print("\n", enemy["name"], "BERHASIL DIKALAHKAN!")
-
-            player["kills"] += 1
-
-            if is_boss:
-                player["boss_kills"] += 1
-
-            player["defeated"].add(enemy["name"])
-
-            player["gold"] += enemy["gold"]
-
-            print("Gold diperoleh:", enemy["gold"])
-
-            add_item(player, "Health Potion", 1)
-
-            print("Reward: 1 Health Potion")
-
-            return True
-
-        # MUSUH MENYERANG
-        print("\n", enemy["name"], "menyerang.")
-
-        player["hp"] -= enemy["damage"]
-
-        if player["hp"] < 0:
-            player["hp"] = 0
-
-        print("Kamu menerima damage:", enemy["damage"])
-
-        if player["hp"] <= 0:
-
-            print("\nGAME OVER!")
-
-            return False
-
-    return False
-
-
-def preparation(player):
-
-    while True:
-
-        print("\n================================")
-        print("       PREPARATION WINDOW")
-        print("================================")
-
-        choice = pilih_menu(
-            "Apa yang ingin kamu lakukan?",
-            [
-                "Lanjut",
-                "Cek Inventory",
-                "Cek Status",
-                "Give Up"
-            ]
-        )
-
-        if choice == "Lanjut":
-
-            player["hp"] += 20
-            player["sp"] += 15
-
-            if player["hp"] > player["max_hp"]:
-                player["hp"] = player["max_hp"]
-
-            if player["sp"] > player["max_sp"]:
-                player["sp"] = player["max_sp"]
-
-            print("\nHP dan SP berhasil dipulihkan.")
-
-            return True
-
-        elif choice == "Cek Inventory":
-
-            inventory_choice = pilih_menu(
-                "Pilih tindakan inventory:",
                 [
-                    "Gunakan Potion",
-                    "Ganti Weapon",
-                    "Kembali"
-                ]
+                    f"{name} — {skills[name]['damage']} DMG / {skills[name]['cost']} SP"
+                    for name in skill_names
+                ] + ["Kembali"],
             )
+            if selected != "Kembali":
+                skill_name = selected.split(" — ")[0]
+                skill = skills[skill_name]
+                if player["sp"] < skill["cost"]:
+                    console.print("[yellow]SP tidak cukup. Pilih tindakan lain.[/yellow]")
+                else:
+                    player["sp"] -= skill["cost"]
+                    damage = max(1, skill["damage"] - foe.get("defense", 0))
+                    foe["current_hp"] = max(0, foe["current_hp"] - damage)
+                    console.print(f"[bold magenta]{skill_name}![/bold magenta] Damage: {damage}")
+                    used_turn = True
 
-            if inventory_choice == "Gunakan Potion":
+        elif choice == "Open Inventory":
+            used_turn = use_potion(player)
 
-                use_potion(player)
-
-            elif inventory_choice == "Ganti Weapon":
-
-                weapon_names = player["weapons"]
-
-                if len(weapon_names) == 0:
-
-                    print("Kamu belum memiliki weapon")
-
-                    continue
-
-                weapon_choice = pilih_menu(
-                    "Pilih weapon:",
-                    weapon_names + ["Kembali"]
-                )
-
-                if weapon_choice != "Kembali":
-
-                    if weapon_choice in weapons:
-
-                        player["weapon"] = weapon_choice
-
-                        print("Weapon berhasil digunakan.")
-
-                    else:
-
-                        print("Weapon tidak terdaftar.")
-
-            elif inventory_choice == "Kembali":
-
-                continue
-
-        elif choice == "Cek Status":
-
+        elif choice == "Check Status":
             show_status(player)
 
         elif choice == "Give Up":
+            console.print("[bold red]You can't escape, brochacho.[/bold red]")
+            console.print("[dim]Musuh memanfaatkan keraguanmu![/dim]")
+            used_turn = True
 
-            print("\nPetualangan telah diakhiri.")
+        if foe["current_hp"] <= 0:
+            break
 
+        if used_turn:
+            incoming = max(1, foe["damage"] - player.get("defense", 0))
+            player["hp"] = max(0, player["hp"] - incoming)
+            console.print(f"[red]{foe['name']} menyerang. Kamu menerima {incoming} damage.[/red]")
+
+    if player["hp"] <= 0:
+        tampilkan_panel("[bold red]Kamu telah tumbang. Perjalanan berakhir.[/bold red]", "DEFEAT", "red")
+        return False
+
+    console.print(f"[bold green]{foe['name']} berhasil dikalahkan![/bold green]")
+    player["kills"] += 1
+    player["defeated"].append(foe["name"])
+    player["gold"] += foe.get("gold", 0)
+    exp = foe.get("exp", 0)
+    add_exp(player, exp)
+
+    if is_boss:
+        player["boss_kills"] += 1
+
+    # Reward dasar; item tambahan bisa diperoleh dari event/loot.
+    add_item(player, "Health Potion", 1)
+    console.print(
+        f"[yellow]+{foe.get('gold', 0)} Gold[/yellow]  "
+        f"[cyan]+{exp} EXP[/cyan]  [green]+1 Health Potion[/green]"
+    )
+    return True
+
+
+def preparation(player):
+    while True:
+        tampilkan_panel(
+            f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
+            f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]\n"
+            "Tarik napas. Periksa perlengkapan sebelum melanjutkan.",
+            judul="PREPARATION PHASE",
+            warna="blue",
+        )
+        choice = pilih_menu(
+            "Apa yang ingin kamu lakukan?",
+            ["Lanjut", "Cek Inventory", "Cek Status", "Give Up"],
+        )
+        if choice == "Lanjut":
+            old_hp, old_sp = player["hp"], player["sp"]
+            player["hp"] = min(player["max_hp"], player["hp"] + 20)
+            player["sp"] = min(player["max_sp"], player["sp"] + 15)
+            console.print(
+                f"[green]Rest: +{player['hp'] - old_hp} HP, "
+                f"+{player['sp'] - old_sp} SP.[/green]"
+            )
+            return True
+        if choice == "Cek Inventory":
+            show_inventory_menu(player)
+        elif choice == "Cek Status":
+            show_status(player)
+        elif choice == "Give Up":
             return False
+
+
+def show_inventory_menu(player):
+    from inventori import show_inventory, use_potion, equip_weapon
+    while True:
+        show_inventory(player)
+        choice = pilih_menu("Inventory:", ["Gunakan Potion", "Ganti Weapon", "Kembali"])
+        if choice == "Gunakan Potion":
+            use_potion(player)
+        elif choice == "Ganti Weapon":
+            equip_weapon(player)
+        else:
+            break

@@ -1,263 +1,117 @@
-
 import json
-import os
+from pathlib import Path
+from ui import pilih_menu, input_teks, console, tampilkan_panel
+from rich.table import Table
+from rich import box
 
-from ui import pilih_menu, input_teks
+PROJECT_DIR = Path(__file__).resolve().parent
+FILE_LEADERBOARD = PROJECT_DIR / "data" / "leaderboard.json"
+LEGACY_FILE = PROJECT_DIR / "leaderboard.json"
 
 
-# NAMA FILE JSON
-FILE_LEADERBOARD = "leaderboard.json"
-
-
-# MEMBACA DATA LEADERBOARD
 def load_data():
-
-    if not os.path.exists(FILE_LEADERBOARD):
+    FILE_LEADERBOARD.parent.mkdir(parents=True, exist_ok=True)
+    source = FILE_LEADERBOARD if FILE_LEADERBOARD.exists() else LEGACY_FILE
+    if not source.exists():
         return []
-
     try:
-        with open(FILE_LEADERBOARD, "r") as file:
+        with source.open("r", encoding="utf-8") as file:
             data = json.load(file)
-
-        return data
-
+        return data if isinstance(data, list) else []
     except (json.JSONDecodeError, OSError):
-        print("Gagal membaca data leaderboard!")
+        console.print("[red]Gagal membaca leaderboard; data dianggap kosong.[/red]")
         return []
 
 
-# MENYIMPAN DATA LEADERBOARD
 def save_data(data):
-
+    FILE_LEADERBOARD.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with open(FILE_LEADERBOARD, "w") as file:
-            json.dump(data, file, indent=4)
+        with FILE_LEADERBOARD.open("w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+    except OSError as error:
+        console.print(f"[red]Gagal menyimpan leaderboard: {error}[/red]")
 
-    except OSError:
-        print("Gagal menyimpan data leaderboard!")
+
+def hitung_skor(player, result):
+    return (
+        player.get("kills", 0) * 100
+        + player.get("boss_kills", 0) * 500
+        + player.get("gold", 0)
+        + player.get("events_found", 0) * 25
+        + player.get("exp", 0)
+        + (1000 if result == "Victory" else 0)
+    )
 
 
-# MENAMBAHKAN PEMAIN BARU
 def add_leaderboard(player, result):
-
     data = load_data()
-
-    score = (
-        player["kills"] * 100
-        + player["boss_kills"] * 500
-        + player["gold"]
-    )
-
-    pemain = {
+    data.append({
         "name": player["name"],
-        "kills": player["kills"],
-        "boss_kills": player["boss_kills"],
-        "gold": player["gold"],
-        "score": score,
-        "result": result
-    }
-
-    data.append(pemain)
-
+        "kills": player.get("kills", 0),
+        "boss_kills": player.get("boss_kills", 0),
+        "events_found": player.get("events_found", 0),
+        "gold": player.get("gold", 0),
+        "exp": player.get("exp", 0),
+        "score": hitung_skor(player, result),
+        "result": result,
+    })
+    data.sort(key=lambda item: item.get("score", 0), reverse=True)
     save_data(data)
 
 
-# MENAMPILKAN LEADERBOARD
 def show_leaderboard():
-
-    data = load_data()
-
-    if len(data) == 0:
-        print("\nBelum ada data leaderboard!")
+    data = sorted(load_data(), key=lambda item: item.get("score", 0), reverse=True)
+    if not data:
+        tampilkan_panel("Belum ada petualang yang tercatat.", "LEADERBOARD", "yellow")
         return
 
-    # MENGURUTKAN SKOR TERTINGGI
-    data.sort(key=lambda x: x["score"], reverse=True)
-
-    print("\n========== LEADERBOARD ==========")
-
-    for i, player in enumerate(data, start=1):
-
-        print("\nPeringkat:", i)
-        print("Nama:", player["name"])
-        print("Score:", player["score"])
-        print("Kills:", player["kills"])
-        print("Boss Kills:", player["boss_kills"])
-        print("Gold:", player["gold"])
-        print("Result:", player["result"])
-
-    print("\n================================")
+    table = Table(title="HALL OF LEGENDS", box=box.ROUNDED, header_style="bold gold1")
+    table.add_column("#", justify="right")
+    table.add_column("Adventurer")
+    table.add_column("Score", justify="right")
+    table.add_column("Kills", justify="right")
+    table.add_column("Events", justify="right")
+    table.add_column("Result")
+    for rank, player in enumerate(data[:20], start=1):
+        table.add_row(
+            str(rank), player["name"], str(player["score"]),
+            str(player["kills"]), str(player.get("events_found", 0)),
+            player["result"],
+        )
+    console.print(table)
 
 
-# MENCARI PEMAIN
 def search_player():
-
     data = load_data()
-
-    if len(data) == 0:
-        print("\nBelum ada data pemain!")
+    if not data:
+        console.print("[yellow]Leaderboard masih kosong.[/yellow]")
         return
-
-    nama = input_teks("Masukkan nama pemain yang dicari:").lower()
-
-    ditemukan = False
-
-    for player in data:
-
-        if nama in player["name"].lower():
-
-            print("\n=== DATA PEMAIN DITEMUKAN ===")
-            print("Nama:", player["name"])
-            print("Score:", player["score"])
-            print("Kills:", player["kills"])
-            print("Boss Kills:", player["boss_kills"])
-            print("Gold:", player["gold"])
-            print("Result:", player["result"])
-
-            ditemukan = True
-
-    if ditemukan == False:
-        print("\nPemain tidak ditemukan!")
-
-
-# MENGUBAH NAMA PEMAIN
-def update_player():
-
-    data = load_data()
-
-    if len(data) == 0:
-        print("\nBelum ada data pemain!")
+    name = input_teks("Masukkan nama yang dicari").lower()
+    if not name:
+        console.print("[yellow]Pencarian tidak boleh kosong.[/yellow]")
         return
-
-    nama = input_teks("Masukkan nama pemain yang ingin diubah:").lower()
-
-    daftar_pemain = []
-
-    for i, player in enumerate(data):
-
-        if nama in player["name"].lower():
-            daftar_pemain.append(i)
-
-    if len(daftar_pemain) == 0:
-        print("\nPemain tidak ditemukan!")
+    matches = [p for p in data if name in p["name"].lower()]
+    if not matches:
+        console.print("[yellow]Pemain tidak ditemukan.[/yellow]")
         return
-
-    pilihan = []
-
-    for i in daftar_pemain:
-        pilihan.append(data[i]["name"] + " | Score: " + str(data[i]["score"]))
-
-    pemain_pilihan = pilih_menu(
-        "Pilih pemain yang ingin diubah:",
-        pilihan + ["Kembali"]
-    )
-
-    if pemain_pilihan == "Kembali":
-        return
-
-    indeks = daftar_pemain[pilihan.index(pemain_pilihan)]
-
-    nama_baru = input_teks("Masukkan nama baru:")
-
-    if nama_baru == "":
-        print("Nama tidak boleh kosong!")
-        return
-
-    data[indeks]["name"] = nama_baru.title()
-
-    save_data(data)
-
-    print("\nNama pemain berhasil diubah!")
-
-
-# MENGHAPUS DATA PEMAIN
-def delete_player():
-
-    data = load_data()
-
-    if len(data) == 0:
-        print("\nBelum ada data pemain!")
-        return
-
-    nama = input_teks("Masukkan nama pemain yang ingin dihapus:").lower()
-
-    daftar_pemain = []
-
-    for i, player in enumerate(data):
-
-        if nama in player["name"].lower():
-            daftar_pemain.append(i)
-
-    if len(daftar_pemain) == 0:
-        print("\nPemain tidak ditemukan!")
-        return
-
-    pilihan = []
-
-    for i in daftar_pemain:
-        pilihan.append(data[i]["name"] + " | Score: " + str(data[i]["score"]))
-
-    pemain_pilihan = pilih_menu(
-        "Pilih data pemain yang ingin dihapus:",
-        pilihan + ["Kembali"]
-    )
-
-    if pemain_pilihan == "Kembali":
-        return
-
-    indeks = daftar_pemain[pilihan.index(pemain_pilihan)]
-
-    konfirmasi = pilih_menu(
-        "Apakah kamu yakin ingin menghapus data ini?",
-        ["Ya", "Tidak"]
-    )
-
-    if konfirmasi == "Ya":
-
-        data.pop(indeks)
-
-        save_data(data)
-
-        print("\nData pemain berhasil dihapus!")
-
-    else:
-        print("\nPenghapusan dibatalkan!")
-
-
-# MENU LEADERBOARD
-def leaderboard_menu():
-
-    while True:
-
-        print("\n========== LEADERBOARD MENU ==========")
-
-        choice = pilih_menu(
-            "Pilih menu leaderboard:",
-            [
-                "Lihat Leaderboard",
-                "Cari Pemain",
-                "Ubah Nama Pemain",
-                "Hapus Data Pemain",
-                "Kembali"
-            ]
+    for p in matches:
+        tampilkan_panel(
+            f"Score: {p['score']}\nKills: {p['kills']}\nBoss kills: {p['boss_kills']}\n"
+            f"Events: {p.get('events_found', 0)}\nResult: {p['result']}",
+            judul=p["name"],
+            warna="cyan",
         )
 
+
+def leaderboard_menu():
+    while True:
+        choice = pilih_menu(
+            "Leaderboard:",
+            ["Lihat Leaderboard", "Cari Pemain", "Kembali"],
+        )
         if choice == "Lihat Leaderboard":
-
             show_leaderboard()
-
         elif choice == "Cari Pemain":
-
             search_player()
-
-        elif choice == "Ubah Nama Pemain":
-
-            update_player()
-
-        elif choice == "Hapus Data Pemain":
-
-            delete_player()
-
-        elif choice == "Kembali":
-
+        else:
             break
