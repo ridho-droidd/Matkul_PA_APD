@@ -1,75 +1,152 @@
-# An Average Adventure  (v0.3)
+# An Average Adventure
 
-Text-based RPG berbasis Python dengan:
-- Rich untuk panel, tabel, dan tampilan terminal.
-- InquirerPy untuk menu interaktif dengan tombol panah.
-- Modular Python untuk memisahkan sistem.
-- JSON untuk menyimpan leaderboard secara permanen.
+Game RPG teks yang dimainkan di terminal. Dibuat pakai Python untuk Endfield Group Project (versi 0.3).
 
-## Instalasi
+Library yang dipakai:
+- rich, untuk tampilan panel dan tabel di terminal
+- InquirerPy, untuk menu yang dipilih pakai tombol panah
 
-```bash
+Data leaderboard disimpan di file JSON.
+
+## Cara menjalankan
+
+Buat virtual environment dulu:
+
+```
 python -m venv .venv
 ```
 
-Aktifkan virtual environment, lalu:
+Aktifkan, lalu install library dan jalankan game:
 
-```bash
+```
 pip install -r requirements.txt
 python main.py
 ```
 
-## Alur permainan (v0.3)
+Gunakan terminal biasa (CMD, PowerShell, atau terminal Linux/Mac). Menu panah kadang tidak jalan di terminal bawaan editor.
 
-1. **Mulai dari Desa Ashbrook** — hub dengan:
-   - **Toko Potion**: Health / Greater Health / Mana Potion.
-   - **Blacksmith**: Short Sword, Iron Sword, Steel Sword, Giantbane.
-   - **Papan Misi**: misi berburu (kayak *bunuh 3 Goblin*), max 3 misi, hadiah Gold/EXP/item.
-   - **Penginapan**: pulihkan HP & SP penuh (30 Gold).
-2. **Ekspedisi ke Hutan Terlupakan** — 6 stage berisi battle/event acak. Di fase *Preparation*
-   kamu boleh **Kembali ke Desa** tanpa kehilangan nyawa (progres stage tersimpan).
-3. **Camp Terakhir** — event tetap sebelum boss: HP & SP pulih penuh otomatis.
-4. **Boss akhir** — dipilih acak tiap petualangan: **Direwolf** atau **Giant**.
+## Cara bermain
 
-### Sistem nyawa
-Kamu punya **2 nyawa**. Jika kalah pertama kali, seseorang menemukanmu pingsan di tengah hutan
-dan membawamu kembali ke desa (HP 60%, SP 50%, ekspedisi diulang dari awal). Jika kalah lagi, kamu mati
-dan game over.
+1. Masukkan nama, lalu pilih class (Warrior, Ranger, atau Mage).
+2. Kamu mulai di Desa Ashbrook. Di desa ada toko potion, blacksmith, papan misi, dan penginapan.
+3. Kalau sudah siap, masuk ke hutan. Ada 9 stage. Di tiap stage kamu ketemu monster atau event acak.
+4. Setelah tiap stage ada fase Preparation. Di sini kamu pulih sedikit dan bisa cek inventory atau status.
+5. Stage 5 selalu berisi Camp. HP dan SP kamu pulih 25%. Ini satu-satunya tempat untuk kembali ke desa.
+6. Setelah stage 9 ada Camp terakhir. HP dan SP pulih 50%. Dari sini tidak bisa pulang.
+7. Terakhir kamu lawan boss. Bossnya Direwolf atau Giant, dipilih acak tiap main.
 
-### Monster
-14 monster biasa dalam 3 tier (muncul sesuai stage) dengan sifat berbeda:
-kritikal, menghindar, serangan ganda, menembus defense, menyerap darah, mencuri gold,
-racun, serangan berat (bersiap dulu → gunakan **Defend**!), regenerasi, dan mengamuk.
-Monster target misi aktif lebih sering muncul.
+Setelah mengalahkan monster, tekan Enter untuk lanjut.
 
-### Boss
-- **Direwolf** — cepat: serangan double, ngecrit, efek bleeding, mengamuk di bawah 40% HP.
-- **Giant** — lambat tapi sakit: tiap 3 giliran serang dengan damage 2x (Defend saat bersiap!), mengamuk di bawah 35% HP.
+### Nyawa
 
-### Aksi battle
-Attack • Skill • **Defend** (damage diterima -40%, +10 SP) • Open Inventory • Check Status • Give Up
+Kamu punya 2 nyawa. Kalau kalah pertama kali, ada orang yang menemukanmu pingsan di hutan dan membawamu pulang ke desa. HP kamu 60% dan SP 50%, lalu ekspedisi harus diulang dari stage 1. Kalau kalah lagi, kamu mati dan game selesai.
 
-## Struktur
+### Desa
 
-- `main.py`: menu utama, ekspedisi, camp, sistem nyawa.
-- `village.py`: desa, toko potion, blacksmith, penginapan.
-- `quests.py`: papan misi dan pelacakan progres.
-- `battle.py`: pertarungan, sifat monster, pemilihan musuh per stage, preparation phase.
-- `events.py`: random event (termasuk Ambush).
-- `player.py`: pembuatan, status, level, dan sistem nyawa.
-- `inventori.py`: potion, weapon, dan item.
-- `leaderboard.py`: ranking permanen dalam JSON.
-- `data.py`: skill, weapon, potion, monster, boss, dan daftar misi.
-- `ui.py`: helper Rich dan InquirerPy.
-- `config.py`: pengaturan permainan (stage, nyawa, harga, bobot tier, dll).
-- `data/leaderboard.json`: hasil petualangan.
+- Toko Potion: beli Health Potion, Greater Health Potion, dan Mana Potion.
+- Blacksmith: beli Short Weapon, Iron Weapon, Steel Weapon, dan Giantbane.
+- Papan Misi: ambil misi seperti "bunuh 3 Goblin". Maksimal 3 misi sekaligus. Hadiahnya gold, EXP, dan kadang potion. Monster yang dibutuhkan misi lebih sering muncul.
+- Penginapan: pulihkan HP dan SP sampai penuh, harganya 30 gold.
 
-## Random events
+## Class
 
-1. Roadside Shrine — pilih memulihkan HP atau SP.
-2. Abandoned Chest — peti berisi gold/item atau jebakan.
-3. Wandering Merchant — membeli potion atau Iron Sword.
-4. Lost Traveller — membantu pengelana untuk peluang mendapat potion.
-5. Hidden Trap — menjinakkan jebakan atau mencari jalan memutar.
-6. Quiet Camp — beristirahat atau mencari barang.
-7. Ambush! — diserang monster mendadak.
+| Class | HP | SP | ATK | Crit | Dodge |
+|---|---|---|---|---|---|
+| Warrior | 260 | 100 | +8 | 5% | 0% |
+| Ranger | 180 | 100 | +2 | 30% | 15% |
+| Mage | 150 | 200 | +0 | 10% | 5% |
+
+Warrior punya HP dan ATK paling tinggi. Ranger punya crit dan dodge paling tinggi. Mage punya HP paling kecil, tapi SP-nya besar.
+
+### Skill
+
+Skill ke-3 tiap class baru terbuka di level 4.
+Dapat di edit 
+
+| Class | Skill | Damage | SP | Level |
+|---|---|---|---|---|
+| Warrior | Double Slash | 30 x 2 | 30 | 1 |
+| Warrior | Headsplitter | 95 | 60 | 1 |
+| Warrior | Carnage | 20 x 7 | 100 | 4 |
+| Ranger | Volley Shot | 40 x 2 | 20 | 1 |
+| Ranger | Giant Hunter | 70 | 30 | 1 |
+| Ranger | Chronos Rose | 180 (pasti crit) | 80 | 4 |
+| Mage | Magic Missiles | 20 x 3 | 15 | 1 |
+| Mage | Lightning Strike | 100 | 60 | 1 |
+| Mage | Phoenix Bloom | 200 | 100 | 4 |
+
+Catatan soal skill:
+- Untuk skill yang hitnya lebih dari satu, tiap hit hanya kena setengah DEF musuh.
+- Damage Chronos Rose sudah termasuk crit.
+- Skill yang masih terkunci tetap muncul di menu, tapi tidak bisa dipakai.
+
+### Level
+
+Level naik dari EXP. Tiap naik level, HP naik 15, SP naik 8, dan ATK naik 3.
+
+| Level | Nama | EXP |
+|---|---|---|
+| 1 | Novice | 0 |
+| 2 | Adept | 60 |
+| 3 | Elite | 150 |
+| 4 | Legend | 250 |
+| 5 | Mythic | 400 |
+
+## Pertarungan
+
+Pilihan di giliranmu:
+- Attack: serangan biasa.
+- Skill: pakai skill class kamu (butuh SP).
+- Defend: damage yang masuk berkurang 40% dan SP bertambah 10.
+- Open Inventory: pakai potion.
+- Check Status: lihat status (tidak memakai giliran).
+- Give Up: tidak bisa kabur, musuh tetap menyerang.
+
+Layar dibersihkan tiap giliran. Yang tampil hanya info musuh, log giliran sebelumnya, dan status kamu sekarang.
+
+## Monster
+
+Ada 14 monster biasa dalam 3 tingkat. Makin jauh stage-nya, makin kuat monster yang muncul. Sebagian monster punya sifat khusus:
+- kritikal
+- bisa menghindar
+- menyerang dua kali
+- menembus defense
+- menyerap darah
+- mencuri gold
+- meracuni
+- serangan berat (bersiap dulu satu giliran, jadi pakai Defend)
+- beregenerasi
+
+Kalau monster bersiap untuk serangan berat, ada tulisan peringatannya di layar.
+
+## Boss
+
+- Direwolf (HP 375, ATK 27): menyerang dua kali, bisa crit, bisa bikin luka cakar, dan mengamuk saat HP di bawah 40%.
+- Giant (HP 465, ATK 28): tiap 3 giliran dia bersiap lalu menghantam dengan damage 2 kali lipat. Mengamuk saat HP di bawah 35%.
+
+## Event acak
+
+Ada 6 event acak di perjalanan:
+1. Roadside Shrine: pulihkan HP atau SP.
+2. Abandoned Chest: isinya gold atau item, tapi bisa juga jebakan.
+3. Wandering Merchant: beli potion atau Iron Weapon.
+4. Lost Traveller: bantu pengelana, siapa tahu dapat potion.
+5. Hidden Trap: jinakkan jebakan atau cari jalan lain.
+6. Ambush: tiba-tiba diserang monster.
+
+## Isi folder
+
+- `main.py`: menu utama, alur ekspedisi, camp, dan sistem nyawa
+- `village.py`: desa, toko potion, blacksmith, penginapan
+- `quests.py`: papan misi
+- `battle.py`: pertarungan, skill, dan fase Preparation
+- `events.py`: event acak dan Camp stage 5
+- `player.py`: buat karakter, pilih class, level, status
+- `inventori.py`: potion dan senjata
+- `leaderboard.py`: ranking yang disimpan di JSON
+- `data.py`: data class, skill, senjata, potion, monster, boss, level, dan misi
+- `ui.py`: fungsi tampilan dan menu
+- `config.py`: pengaturan game (jumlah stage, nyawa, harga, dan lain-lain)
+- `data/leaderboard.json`: hasil petualangan
+
+Kalau mau mengubah balance, kebanyakan angkanya ada di `data.py` dan `config.py`.

@@ -1,13 +1,13 @@
 [
     {
-        "name": "Alicia",
-        "kills": 7,
-        "boss_kills": 1,
-        "events_found": 8,
-        "quests_done": 1,
-        "gold": 437,
-        "exp": 635,
-        "score": 3547,
-        "result": "Victory"
+        "name": "Aria",
+        "kills": 3,
+        "boss_kills": 0,
+        "events_found": 3,
+        "quests_done": 0,
+        "gold": 145,
+        "exp": 80,
+        "score": 600,
+        "result": "Abandoned"
     }
 ]

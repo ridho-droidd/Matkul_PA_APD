@@ -1,7 +1,7 @@
 from config import MAX_ACTIVE_QUESTS
 from data import quests, quests_by_id
 from inventori import add_item
-from ui import pilih_menu, console, tampilkan_panel
+from ui import pilih_menu, console, tampilkan_panel, segarkan
 
 
 def _entry(player, quest_id):
@@ -55,26 +55,34 @@ def _turn_in(player, entry):
     add_exp(player, quest["exp"])
 
 
+def _header_board(player):
+    active = player["quests"]["active"]
+    completed = player["quests"]["completed"]
+    lines = []
+    if active:
+        lines.append("[bold]MISI AKTIF[/bold]")
+        for entry in active:
+            quest = quests_by_id[entry["id"]]
+            status = "[green]SELESAI[/green]" if is_complete(entry) else f"{entry['progress']}/{quest['need']}"
+            lines.append(f"• {quest['title']} — {status}\n  [dim]{quest['description']}[/dim]")
+    else:
+        lines.append("[dim]Kamu belum mengambil misi apa pun.[/dim]")
+    lines.append(f"\n[dim]Slot misi: {len(active)}/{MAX_ACTIVE_QUESTS}  •  Selesai: {len(completed)}[/dim]")
+    tampilkan_panel("\n".join(lines), judul="PAPAN MISI DESA", warna="yellow")
+
+
 def quest_board(player):
+    ulang = False
     while True:
+        segarkan(header=lambda: _header_board(player), ulang=ulang)
+        ulang = True
+
         active = player["quests"]["active"]
         completed = player["quests"]["completed"]
         available = [
             q for q in quests
             if q["id"] not in completed and _entry(player, q["id"]) is None
         ]
-
-        lines = []
-        if active:
-            lines.append("[bold]MISI AKTIF[/bold]")
-            for entry in active:
-                quest = quests_by_id[entry["id"]]
-                status = "[green]SELESAI[/green]" if is_complete(entry) else f"{entry['progress']}/{quest['need']}"
-                lines.append(f"• {quest['title']} — {status}\n  [dim]{quest['description']}[/dim]")
-        else:
-            lines.append("[dim]Kamu belum mengambil misi apa pun.[/dim]")
-        lines.append(f"\n[dim]Slot misi: {len(active)}/{MAX_ACTIVE_QUESTS}  •  Selesai: {len(completed)}[/dim]")
-        tampilkan_panel("\n".join(lines), judul="PAPAN MISI DESA", warna="yellow")
 
         choices, actions = [], {}
         for entry in active:
@@ -92,6 +100,7 @@ def quest_board(player):
 
         selected = pilih_menu("Pilih tindakan:", choices)
         if selected == "Kembali":
+            console.ambil_catatan()
             return
         kind, target = actions[selected]
         if kind == "turn_in":

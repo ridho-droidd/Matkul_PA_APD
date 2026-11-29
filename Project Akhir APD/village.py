@@ -4,26 +4,32 @@ from battle import show_inventory_menu
 from inventori import add_item
 from player import show_status
 from quests import quest_board, is_complete
-from ui import pilih_menu, console, tampilkan_panel, konfirmasi, lives_text
+from ui import pilih_menu, console, tampilkan_panel, konfirmasi, lives_text, segarkan
 
 VILLAGE_NAME = "Ashbrook"
 
 
 def potion_shop(player):
-    tampilkan_panel(
-        "[italic]\"Selamat datang! Ramuan segar, baru diracik pagi ini.\"[/italic]\n"
-        "[dim]— Mira, apoteker desa[/dim]",
-        judul="TOKO POTION",
-        warna="green",
-    )
-    while True:
+    def header():
+        tampilkan_panel(
+            "[italic]\"Selamat datang! Ramuan segar, baru diracik pagi ini.\"[/italic]\n"
+            "[dim]— Mira, apoteker desa[/dim]",
+            judul="TOKO POTION",
+            warna="green",
+        )
         console.print(f"Gold kamu: [yellow]{player['gold']}[/yellow]")
+
+    ulang = False
+    while True:
+        segarkan(header=header, ulang=ulang)
+        ulang = True
         labels = {
             f"{name} — {data['cost']} Gold ({data['description']})": name
             for name, data in potions.items()
         }
         selected = pilih_menu("Apa yang ingin dibeli?", list(labels) + ["Keluar"])
         if selected == "Keluar":
+            console.ambil_catatan()
             return
         name = labels[selected]
         price = potions[name]["cost"]
@@ -36,14 +42,22 @@ def potion_shop(player):
 
 
 def blacksmith(player):
-    tampilkan_panel(
-        "[italic]\"Baja yang baik menyelamatkan nyawa. Lihat-lihat dulu, Nak.\"[/italic]\n"
-        "[dim]— Brant, pandai besi desa[/dim]",
-        judul="BLACKSMITH",
-        warna="red",
-    )
+    def header():
+        tampilkan_panel(
+            "[italic]\"Baja yang baik menyelamatkan nyawa. Lihat-lihat dulu, Nak.\"[/italic]\n"
+            "[dim]— Brant, pandai besi desa[/dim]",
+            judul="BLACKSMITH",
+            warna="red",
+        )
+        console.print(
+            f"Gold kamu: [yellow]{player['gold']}[/yellow]  •  "
+            f"Senjata terpasang: [bold]{player['weapon']}[/bold]"
+        )
+
+    ulang = False
     while True:
-        console.print(f"Gold kamu: [yellow]{player['gold']}[/yellow]  •  Senjata terpasang: [bold]{player['weapon']}[/bold]")
+        segarkan(header=header, ulang=ulang)
+        ulang = True
         labels = {}
         for name, data in weapons.items():
             if data["price"] <= 0:
@@ -55,8 +69,9 @@ def blacksmith(player):
             else:
                 status = f"{data['price']} Gold"
             labels[f"{name} (+{data['damage']} DMG) — {status}"] = name
-        selected = pilih_menu("Pedang mana yang ingin dibeli?", list(labels) + ["Keluar"])
+        selected = pilih_menu("Senjata mana yang ingin dibeli?", list(labels) + ["Keluar"])
         if selected == "Keluar":
+            console.ambil_catatan()
             return
         name = labels[selected]
         data = weapons[name]
@@ -92,20 +107,26 @@ def inn(player):
         console.print(f"[green]Kamu tidur nyenyak. HP dan SP pulih penuh. (-{INN_PRICE} Gold)[/green]")
 
 
+def _header_village(player):
+    ready = sum(1 for entry in player["quests"]["active"] if is_complete(entry))
+    quest_note = f"  [bold gold1]({ready} misi siap diserahkan!)[/bold gold1]" if ready else ""
+    tampilkan_panel(
+        f"Desa [bold]{VILLAGE_NAME}[/bold] — asap dapur mengepul dan warga saling menyapa.\n"
+        f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
+        f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]   "
+        f"Gold: [yellow]{player['gold']}[/yellow]   Nyawa: {lives_text(player)}"
+        f"{quest_note}",
+        judul="DESA ASHBROOK",
+        warna="gold1",
+    )
+
+
 def village_menu(player):
     """Hub desa. Return 'expedition' atau 'quit'."""
+    ulang = False
     while True:
-        ready = sum(1 for entry in player["quests"]["active"] if is_complete(entry))
-        quest_note = f"  [bold gold1]({ready} misi siap diserahkan!)[/bold gold1]" if ready else ""
-        tampilkan_panel(
-            f"Desa [bold]{VILLAGE_NAME}[/bold] — asap dapur mengepul dan warga saling menyapa.\n"
-            f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
-            f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]   "
-            f"Gold: [yellow]{player['gold']}[/yellow]   Nyawa: {lives_text(player)}"
-            f"{quest_note}",
-            judul="DESA ASHBROOK",
-            warna="gold1",
-        )
+        segarkan(header=lambda: _header_village(player), ulang=ulang)
+        ulang = True
         stage = player["adventure_stage"]
         if stage > 0:
             go_label = f"Lanjutkan Ekspedisi (Stage {stage}/{ADVENTURE_STAGES} selesai)"
@@ -117,19 +138,25 @@ def village_menu(player):
              "Inventory", "Status", "Akhiri Petualangan"],
         )
         if choice == go_label:
+            console.ambil_catatan()
             return "expedition"
         if choice == "Toko Potion":
             potion_shop(player)
+            ulang = False
         elif choice == "Blacksmith":
             blacksmith(player)
+            ulang = False
         elif choice == "Papan Misi":
             quest_board(player)
-        elif choice == "Penginapan":
-            inn(player)
+            ulang = False
         elif choice == "Inventory":
             show_inventory_menu(player)
+            ulang = False
+        elif choice == "Penginapan":
+            inn(player)
         elif choice == "Status":
             show_status(player)
         elif choice == "Akhiri Petualangan":
             if konfirmasi("Yakin ingin mengakhiri petualangan?", default=False):
+                console.ambil_catatan()
                 return "quit"

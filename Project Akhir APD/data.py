@@ -1,16 +1,51 @@
-skills = {
-    "Fireball": {"damage": 50, "cost": 20, "description": "Bola api yang membakar lawan."},
-    "Thunder Strike": {"damage": 80, "cost": 35, "description": "Petir dengan damage besar."},
-    "Ultimate Slash": {"damage": 120, "cost": 50, "description": "Tebasan pamungkas."},
+# Class yang bisa dipilih di awal game.
+# crit/dodge = peluang (0.25 = 25%). atk = bonus damage serangan biasa.
+classes = {
+    "Warrior": {
+        "hp": 260, "sp": 100, "atk": 8, "crit": 0.05, "dodge": 0.00,
+        "tagline": "HP dan ATK tinggi",
+        "description": "Perlu di nerf fr.",
+    },
+    "Ranger": {
+        "hp": 180, "sp": 100, "atk": 2, "crit": 0.30, "dodge": 0.15,
+        "tagline": "Crit dan dodge tinggi",
+        "description": "Panah dan Crit.",
+    },
+    "Mage": {
+        "hp": 150, "sp": 200, "atk": 0, "crit": 0.10, "dodge": 0.05,
+        "tagline": "SP besar, HP agak rendah",
+        "description": "Glass Cannon.",
+    },
+}
+
+# Skill per class.
+# damage = damage per hit, hits = jumlah hit (total = damage x hits),
+# unlock = level minimal, crit = True berarti selalu kritikal (damage sudah termasuk crit).
+class_skills = {
+    "Warrior": {
+        "Double Slash": {"damage": 30, "hits": 2, "cost": 30, "unlock": 1},
+        "Headsplitter": {"damage": 95, "hits": 1, "cost": 60, "unlock": 1},
+        "Carnage": {"damage": 25, "hits": 7, "cost": 100, "unlock": 4},
+    },
+    "Ranger": {
+        "Volley Shot": {"damage": 40, "hits": 2, "cost": 20, "unlock": 1},
+        "Giant Hunter": {"damage": 70, "hits": 1, "cost": 40, "unlock": 1},
+        "Chronos Rose": {"damage": 180, "hits": 1, "cost": 80, "unlock": 4, "crit": True},
+    },
+    "Mage": {
+        "Magic Missiles": {"damage": 20, "hits": 3, "cost": 15, "unlock": 1},
+        "Lightning Strike": {"damage": 100, "hits": 1, "cost": 60, "unlock": 1},
+        "Phoenix Bloom": {"damage": 200, "hits": 1, "cost": 100, "unlock": 4},
+    },
 }
 
 # Senjata yang dijual Blacksmith (price 0 = senjata awal).
 weapons = {
-    "Wooden Sword": {"damage": 10, "price": 0, "description": "Pedang latihan dari kayu."},
-    "Short Sword": {"damage": 18, "price": 70, "description": "Ringan dan murah, cocok untuk pemula."},
-    "Iron Sword": {"damage": 25, "price": 120, "description": "Pedang besi standar para petualang."},
-    "Steel Sword": {"damage": 38, "price": 240, "description": "Baja tempaan, tajam dan seimbang."},
-    "Giantbane": {"damage": 52, "price": 380, "description": "Pedang besar untuk menumbangkan makhluk raksasa."},
+    "Wooden Weapon": {"damage": 10, "price": 0, "description": "Senjata latihan dari kayu."},
+    "Short Weapon": {"damage": 18, "price": 70, "description": "Ringan dan murah, cocok untuk pemula."},
+    "Iron Weapon": {"damage": 25, "price": 120, "description": "Senjata besi standar para petualang."},
+    "Steel Weapon": {"damage": 38, "price": 240, "description": "Baja tempaan, tajam dan seimbang."},
+    "Giantbane": {"damage": 52, "price": 380, "description": "Senjata besar untuk menumbangkan makhluk raksasa."},
 }
 
 potions = {
@@ -39,35 +74,35 @@ TRAIT_LABELS = {
 # enrage = ambang rasio HP.
 enemies = [
     # ---- Tier 1 ----
-    {"name": "Slime", "tier": 1, "hp": 60, "damage": 12, "gold": 15, "exp": 20, "defense": 0,
+    {"name": "Slime", "tier": 1, "hp": 90, "damage": 17, "gold": 15, "exp": 20, "defense": 0,
      "traits": {}},
-    {"name": "Goblin", "tier": 1, "hp": 80, "damage": 16, "gold": 25, "exp": 30, "defense": 2,
+    {"name": "Goblin", "tier": 1, "hp": 125, "damage": 23, "gold": 25, "exp": 30, "defense": 2,
      "traits": {"crit": 0.15}},
-    {"name": "Forest Wolf", "tier": 1, "hp": 75, "damage": 15, "gold": 25, "exp": 30, "defense": 1,
+    {"name": "Forest Wolf", "tier": 1, "hp": 110, "damage": 21, "gold": 25, "exp": 30, "defense": 1,
      "traits": {"double": 0.25}},
-    {"name": "Cave Bat", "tier": 1, "hp": 50, "damage": 13, "gold": 20, "exp": 28, "defense": 0,
+    {"name": "Cave Bat", "tier": 1, "hp": 75, "damage": 18, "gold": 20, "exp": 28, "defense": 0,
      "traits": {"dodge": 0.30, "lifesteal": 0.5}},
     # ---- Tier 2 ----
-    {"name": "Bandit Scout", "tier": 2, "hp": 115, "damage": 22, "gold": 50, "exp": 50, "defense": 4,
+    {"name": "Bandit Scout", "tier": 2, "hp": 175, "damage": 31, "gold": 50, "exp": 50, "defense": 4,
      "traits": {"steal": 0.35}},
-    {"name": "Giant Spider", "tier": 2, "hp": 105, "damage": 20, "gold": 45, "exp": 50, "defense": 3,
+    {"name": "Giant Spider", "tier": 2, "hp": 160, "damage": 29, "gold": 45, "exp": 50, "defense": 3,
      "traits": {"poison": {"chance": 0.40, "dmg": 7, "turns": 3, "label": "Racun"}}},
-    {"name": "Skeleton Knight", "tier": 2, "hp": 140, "damage": 24, "gold": 50, "exp": 55, "defense": 8,
+    {"name": "Skeleton Knight", "tier": 2, "hp": 215, "damage": 34, "gold": 50, "exp": 55, "defense": 8,
      "traits": {}},
-    {"name": "Orc Brute", "tier": 2, "hp": 165, "damage": 24, "gold": 60, "exp": 60, "defense": 4,
+    {"name": "Orc Brute", "tier": 2, "hp": 250, "damage": 34, "gold": 60, "exp": 60, "defense": 4,
      "traits": {"charge": 3}},
-    {"name": "Goblin Shaman", "tier": 2, "hp": 95, "damage": 26, "gold": 55, "exp": 55, "defense": 2,
+    {"name": "Goblin Shaman", "tier": 2, "hp": 145, "damage": 38, "gold": 55, "exp": 55, "defense": 2,
      "traits": {"pierce": True}},
     # ---- Tier 3 ----
-    {"name": "Dark Mage", "tier": 3, "hp": 125, "damage": 31, "gold": 75, "exp": 75, "defense": 3,
+    {"name": "Dark Mage", "tier": 3, "hp": 195, "damage": 44, "gold": 75, "exp": 75, "defense": 3,
      "traits": {"pierce": True, "crit": 0.15}},
-    {"name": "Werewolf", "tier": 3, "hp": 155, "damage": 27, "gold": 80, "exp": 80, "defense": 5,
+    {"name": "Werewolf", "tier": 3, "hp": 240, "damage": 39, "gold": 80, "exp": 80, "defense": 5,
      "traits": {"double": 0.30, "lifesteal": 0.3}},
-    {"name": "Forest Troll", "tier": 3, "hp": 195, "damage": 27, "gold": 85, "exp": 85, "defense": 6,
+    {"name": "Forest Troll", "tier": 3, "hp": 300, "damage": 39, "gold": 85, "exp": 85, "defense": 6,
      "traits": {"regen": 8}},
-    {"name": "Stone Golem", "tier": 3, "hp": 210, "damage": 27, "gold": 90, "exp": 90, "defense": 12,
+    {"name": "Stone Golem", "tier": 3, "hp": 320, "damage": 39, "gold": 90, "exp": 90, "defense": 12,
      "traits": {"charge": 3}},
-    {"name": "Wraith", "tier": 3, "hp": 130, "damage": 29, "gold": 80, "exp": 85, "defense": 2,
+    {"name": "Wraith", "tier": 3, "hp": 205, "damage": 42, "gold": 80, "exp": 85, "defense": 2,
      "traits": {"dodge": 0.30, "pierce": True}},
 ]
 
@@ -76,8 +111,8 @@ bosses = [
     {
         "name": "Direwolf",
         "tier": 4,
-        "hp": 365,
-        "damage": 26,
+        "hp": 375,
+        "damage": 27,
         "gold": 250,
         "exp": 300,
         "defense": 6,
@@ -108,15 +143,15 @@ bosses = [
 ]
 
 # Pengali damage saat serangan berat (charge) dilepaskan.
-CHARGE_MULTIPLIER = 2.0
+CHARGE_MULTIPLIER = 1.8
 ENRAGE_MULTIPLIER = 1.3
 
 levels = (
     {"name": "Novice", "exp": 0},
-    {"name": "Warrior", "exp": 100},
-    {"name": "Elite", "exp": 250},
-    {"name": "Legend", "exp": 500},
-    {"name": "Mythic", "exp": 850},
+    {"name": "Adept", "exp": 60},
+    {"name": "Elite", "exp": 150},
+    {"name": "Legend", "exp": 250},
+    {"name": "Mythic", "exp": 400},
 )
 
 # Misi Papan Desa. target "*" = monster apa saja.

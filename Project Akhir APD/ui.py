@@ -6,7 +6,68 @@ from rich.table import Table
 from rich.progress import Progress, BarColumn, TextColumn
 from rich import box
 
-console = Console()
+
+class GameConsole(Console):
+    """Console yang bisa mencatat output satu aksi.
+
+    Dipakai agar layar bisa dibersihkan (clear) di tiap langkah tanpa menghilangkan
+    hasil aksi terakhir: catatan itu ditampilkan ulang tepat di bawah header layar baru.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._catatan = None
+
+    def print(self, *objects, **kwargs):
+        if self._catatan is not None:
+            self._catatan.append((objects, kwargs))
+        super().print(*objects, **kwargs)
+
+    def mulai_catatan(self):
+        self._catatan = []
+
+    def ambil_catatan(self):
+        sisa = self._catatan or []
+        self._catatan = None
+        return sisa
+
+
+console = GameConsole()
+
+
+def segarkan(header=None, ulang=True, setelah=None, bersih=True):
+    """Bangun layar baru yang rapi.
+
+    header : fungsi yang menggambar judul/panel layar.
+    ulang  : tampilkan ulang output aksi sebelumnya (hasil serangan, pembelian, dsb.).
+    setelah: fungsi yang menggambar bagian dinamis (mis. tabel status) setelah catatan.
+    bersih : False = jangan clear (dipakai saat layar sebelumnya masih relevan).
+    """
+    sisa = console.ambil_catatan()
+    if not ulang:
+        sisa = []
+    if bersih:
+        console.clear()
+    if header:
+        header()
+    for objects, kwargs in sisa:
+        Console.print(console, *objects, **kwargs)
+    if setelah:
+        setelah()
+    console.mulai_catatan()
+
+
+def bersihkan():
+    console.ambil_catatan()
+    console.clear()
+
+
+def tekan_enter(pesan="Tekan Enter untuk lanjut..."):
+    simpan, console._catatan = console._catatan, None
+    try:
+        console.input(f"\n[dim]{pesan}[/dim]")
+    finally:
+        console._catatan = simpan
 
 
 def pilih_menu(pesan, pilihan):
@@ -37,7 +98,7 @@ def tampilkan_panel(teks, judul=None, warna="cyan"):
 
 
 def tampilkan_judul():
-    console.clear()
+    bersihkan()
     tampilkan_panel(
         "[bold gold1]An Average Adventure[/bold gold1]\n"
         "[dim]Every adventure leaves a legacy.[/dim]\n"
@@ -63,7 +124,7 @@ def tampilkan_status_ringkas(player, enemy=None, state=None):
     table.add_column("Lives")
     table.add_column("Gold", justify="right")
     table.add_row(
-        player["name"],
+        f'{player["name"]} [dim]({player.get("class", "?")})[/dim]',
         f'{player["hp"]}/{player["max_hp"]}',
         f'{player["sp"]}/{player["max_sp"]}',
         str(player["level"]),

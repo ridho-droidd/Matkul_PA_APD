@@ -1,8 +1,9 @@
 import random
 from data import potions, weapons
 from inventori import add_item
-from battle import battle, pick_enemy
-from ui import pilih_menu, console, tampilkan_panel
+from battle import battle, pick_enemy, show_inventory_menu
+from config import MID_CAMP_HEAL_RATIO, CAMP_STAGE
+from ui import pilih_menu, console, tampilkan_panel, segarkan
 
 
 def random_event(player):
@@ -14,7 +15,6 @@ def random_event(player):
         ("Wandering Merchant", wandering_merchant, 18),
         ("Lost Traveller", lost_traveller, 14),
         ("Hidden Trap", hidden_trap, 14),
-        ("Quiet Camp", quiet_camp, 10),
         ("Ambush!", ambush_event, 12),
     ]
     title, handler, _ = random.choices(
@@ -81,8 +81,8 @@ def wandering_merchant(player):
     catalog = {}
     for name in ("Health Potion", "Greater Health Potion", "Mana Potion"):
         catalog[f"{name} — {potions[name]['cost']} Gold"] = (name, potions[name]["cost"], "item")
-    catalog[f"Iron Sword — {weapons['Iron Sword']['price']} Gold"] = (
-        "Iron Sword", weapons["Iron Sword"]["price"], "weapon"
+    catalog[f"Iron Weapon — {weapons['Iron Weapon']['price']} Gold"] = (
+        "Iron Weapon", weapons["Iron Weapon"]["price"], "weapon"
     )
     selected = pilih_menu("Apa yang ingin dibeli?", list(catalog) + ["Pergi"])
     if selected == "Pergi":
@@ -145,23 +145,41 @@ def hidden_trap(player):
 
 
 def quiet_camp(player):
-    choice = pilih_menu(
-        "Kamu menemukan tempat berkemah yang cukup aman.",
-        ["Beristirahat", "Mengumpulkan kayu lalu pergi"],
-    )
-    if choice == "Beristirahat":
-        before_hp, before_sp = player["hp"], player["sp"]
-        player["hp"] = min(player["max_hp"], player["hp"] + 35)
-        player["sp"] = min(player["max_sp"], player["sp"] + 25)
-        console.print(
-            f"[green]Istirahat memulihkan {player['hp'] - before_hp} HP "
-            f"dan {player['sp'] - before_sp} SP.[/green]"
+    """Event Camp tetap di CAMP_STAGE: pulihkan 25% HP & SP maksimum.
+    Satu-satunya tempat di dalam hutan untuk memilih kembali ke desa (progres stage tersimpan).
+    Return 'village' atau 'peaceful'."""
+    before_hp, before_sp = player["hp"], player["sp"]
+    player["hp"] = min(player["max_hp"], player["hp"] + int(player["max_hp"] * MID_CAMP_HEAL_RATIO))
+    player["sp"] = min(player["max_sp"], player["sp"] + int(player["max_sp"] * MID_CAMP_HEAL_RATIO))
+    persen = int(MID_CAMP_HEAL_RATIO * 100)
+
+    def tampil():
+        tampilkan_panel(
+            "Kamu menemukan tempat berkemah yang cukup aman. Sisa api unggun masih hangat.\n"
+            f"[green]Kamu beristirahat sejenak. {persen}% tenagamu pulih: "
+            f"+{player['hp'] - before_hp} HP, +{player['sp'] - before_sp} SP.[/green]\n"
+            f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
+            f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]\n"
+            "[dim]Ini kesempatanmu untuk pulang ke desa tanpa kehilangan nyawa.[/dim]",
+            judul="CAMP",
+            warna="green",
         )
-    else:
-        gold = random.randint(5, 20)
-        player["gold"] += gold
-        console.print(f"[yellow]Kamu menemukan barang kecil senilai {gold} Gold.[/yellow]")
-    return "peaceful"
+
+    tampil()
+    while True:
+        choice = pilih_menu(
+            "Apa langkahmu selanjutnya?",
+            ["Lanjutkan perjalanan", "Kembali ke Desa", "Periksa Inventory"],
+        )
+        if choice == "Kembali ke Desa":
+            console.print("[dim]Kamu memadamkan api unggun dan berjalan pulang menuju desa.[/dim]")
+            return "village"
+        if choice == "Periksa Inventory":
+            show_inventory_menu(player)
+            segarkan(header=tampil, ulang=False)
+        else:
+            console.print("[dim]Kamu memadamkan api unggun dan melanjutkan perjalanan.[/dim]")
+            return "peaceful"
 
 
 def ambush_event(player):

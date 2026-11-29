@@ -1,9 +1,33 @@
 from config import (
-    STARTING_HP, STARTING_SP, STARTING_GOLD, STARTING_DEF, MAX_LIVES,
+    STARTING_GOLD, STARTING_DEF, MAX_LIVES,
     ATK_PER_LEVEL, RESPAWN_HP_RATIO, RESPAWN_SP_RATIO,
 )
-from data import levels
-from ui import input_teks, tampilkan_panel, console, lives_text
+from data import levels, classes, class_skills
+from ui import input_teks, tampilkan_panel, console, lives_text, segarkan, pilih_menu
+
+
+def pilih_class():
+    """Layar pemilihan class. Return nama class."""
+    def header():
+        blok = []
+        for nama, c in classes.items():
+            skill_teks = []
+            for skill_nama, sk in class_skills[nama].items():
+                dmg = f"{sk['damage']}x{sk['hits']}" if sk["hits"] > 1 else str(sk["damage"])
+                kunci = f", Lv {sk['unlock']}" if sk["unlock"] > 1 else ""
+                skill_teks.append(f"  - {skill_nama}: {dmg} dmg, {sk['cost']} SP{kunci}")
+            blok.append(
+                f"[bold gold1]{nama}[/bold gold1] ({c['tagline']})\n"
+                f"[dim]{c['description']}[/dim]\n"
+                f"HP {c['hp']}  SP {c['sp']}  ATK +{c['atk']}  "
+                f"Crit {int(c['crit'] * 100)}%  Dodge {int(c['dodge'] * 100)}%\n"
+                + "\n".join(skill_teks)
+            )
+        tampilkan_panel("\n\n".join(blok), judul="PILIH CLASS", warna="gold1")
+
+    segarkan(header=header, ulang=False)
+    labels = {f"{nama} - {c['tagline']}": nama for nama, c in classes.items()}
+    return labels[pilih_menu("Pilih class-mu:", list(labels))]
 
 
 def create_player():
@@ -26,13 +50,19 @@ def create_player():
             continue
         break
 
+    class_name = pilih_class()
+    c = classes[class_name]
+
     player = {
         "name": name.title(),
-        "hp": STARTING_HP,
-        "max_hp": STARTING_HP,
-        "sp": STARTING_SP,
-        "max_sp": STARTING_SP,
-        "atk": 0,
+        "class": class_name,
+        "hp": c["hp"],
+        "max_hp": c["hp"],
+        "sp": c["sp"],
+        "max_sp": c["sp"],
+        "atk": c["atk"],
+        "crit_chance": c["crit"],
+        "dodge_chance": c["dodge"],
         "defense": STARTING_DEF,
         "gold": STARTING_GOLD,
         "exp": 0,
@@ -41,8 +71,8 @@ def create_player():
         "kills": 0,
         "boss_kills": 0,
         "events_found": 0,
-        "weapon": "Wooden Sword",
-        "weapons": ["Wooden Sword"],
+        "weapon": "Wooden Weapon",
+        "weapons": ["Wooden Weapon"],
         "inventory": [
             {"name": "Health Potion", "qty": 3},
             {"name": "Mana Potion", "qty": 2},
@@ -53,7 +83,7 @@ def create_player():
         "quests": {"active": [], "completed": []},
         "boss": None,
     }
-    console.print(f"\n[bold green]Selamat datang, {player['name']}![/bold green]")
+    console.print(f"\n[bold green]Selamat datang, {player['name']} sang {class_name}![/bold green]")
     return player
 
 
@@ -64,6 +94,7 @@ def ensure_player_fields(player):
         "level_name": "Novice", "events_found": 0,
         "defeated": [], "adventure_stage": 0,
         "lives": MAX_LIVES, "boss": None,
+        "class": "Warrior", "crit_chance": 0.10, "dodge_chance": 0.0,
     }
     for key, value in defaults.items():
         player.setdefault(key, value)
@@ -119,12 +150,13 @@ def show_status(player):
     done = len(player["quests"]["completed"])
     active = len(player["quests"]["active"])
     tampilkan_panel(
-        f"[bold]{player['name']}[/bold]  •  Level {player['level']} ({player['level_name']})\n"
+        f"[bold]{player['name']}[/bold]  •  {player['class']}  •  Level {player['level']} ({player['level_name']})\n"
         f"Nyawa: {lives_text(player)}\n"
         f"EXP: {player['exp']}\n"
         f"HP: [green]{player['hp']} / {player['max_hp']}[/green]\n"
         f"SP: [cyan]{player['sp']} / {player['max_sp']}[/cyan]\n"
-        f"ATK bonus: {player['atk']}  •  DEF: {player['defense']}\n"
+        f"ATK bonus: {player['atk']}  •  DEF: {player['defense']}  •  "
+        f"Crit: {int(player['crit_chance'] * 100)}%  •  Dodge: {int(player['dodge_chance'] * 100)}%\n"
         f"Weapon: {player['weapon']}\n"
         f"Gold: [yellow]{player['gold']}[/yellow]\n"
         f"Enemies defeated: {player['kills']}  •  Bosses: {player['boss_kills']}\n"

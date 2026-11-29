@@ -3,14 +3,25 @@ from data import bosses
 from player import create_player, lose_life
 from battle import battle, preparation, pick_enemy, show_inventory_menu
 from leaderboard import leaderboard_menu, add_leaderboard
-from events import random_event
+from events import random_event, quiet_camp
 from village import village_menu, VILLAGE_NAME
-from ui import pilih_menu, tampilkan_judul, tampilkan_panel, console, lives_text
-from config import ADVENTURE_STAGES, ENCOUNTER_WEIGHTS, CAMP_HEAL_RATIO, MAX_LIVES
+from ui import (
+    pilih_menu, tampilkan_judul, tampilkan_panel, console, lives_text,
+    segarkan, bersihkan, tekan_enter,
+)
+from config import ADVENTURE_STAGES, ENCOUNTER_WEIGHTS, CAMP_HEAL_RATIO, MAX_LIVES, CAMP_STAGE
 
 
 def run_random_encounter(player, stage):
-    """Random encounter: battle atau event non-combat. Return 'won', 'event', atau 'defeat'."""
+    """Encounter stage: battle atau event non-combat. Stage CAMP_STAGE selalu Camp.
+    Return 'won', 'event', 'defeat', atau 'village' (pulang lewat Camp)."""
+    if stage == CAMP_STAGE:
+        player["events_found"] += 1
+        if quiet_camp(player) == "village":
+            return "village"
+        tekan_enter()
+        return "event"
+
     encounter = random.choices(
         ["battle", "event"],
         weights=[
@@ -25,10 +36,13 @@ def run_random_encounter(player, stage):
         return "won" if battle(player, enemy) else "defeat"
 
     result = random_event(player)
+    if result == "village":
+        return "village"
     if result == "battle":
         return "won"
     if result == "defeat" or player["hp"] <= 0:
         return "defeat"
+    tekan_enter()  # baca hasil event sebelum layar berganti
     return "event"
 
 
@@ -50,6 +64,8 @@ def adventure_report(player, result):
 
 def handle_defeat(player):
     """Kalah di hutan. Return 'rescued' (kembali ke desa) atau 'dead'."""
+    tekan_enter()  # baca dulu panel DEFEAT dari battle
+    bersihkan()
     if lose_life(player):
         tampilkan_panel(
             "Semuanya gelap...\n\n"
@@ -62,6 +78,7 @@ def handle_defeat(player):
             judul="DISELAMATKAN",
             warna="yellow",
         )
+        tekan_enter()
         return "rescued"
     tampilkan_panel(
         "Kali ini tidak ada yang lewat.\n"
@@ -73,43 +90,58 @@ def handle_defeat(player):
 
 
 def camp_before_boss(player, boss):
-    """Event tetap: berkemah sebelum melawan boss terakhir (HP & SP pulih penuh)."""
-    tampilkan_panel(
-        "Di ujung jalan, sebuah api unggun tua masih menyala di antara akar pohon raksasa. "
-        "Beberapa petualang sebelummu pernah beristirahat di sini.\n"
-        f"[italic]{boss['camp_hint']}[/italic]\n\n"
-        "[dim]Inilah tempat terakhir untuk bersiap sebelum pertarungan penentu.[/dim]",
-        judul="CAMP TERAKHIR",
-        warna="green",
-    )
-    # Event tetap: pemulihan penuh otomatis saat tiba di camp.
+    """Event tetap: berkemah sebelum melawan boss terakhir.
+    Memulihkan 50% HP & SP maksimum. Dari sini TIDAK bisa kembali ke desa."""
     before_hp, before_sp = player["hp"], player["sp"]
     player["hp"] = min(player["max_hp"], player["hp"] + int(player["max_hp"] * CAMP_HEAL_RATIO))
     player["sp"] = min(player["max_sp"], player["sp"] + int(player["max_sp"] * CAMP_HEAL_RATIO))
-    console.print(
-        f"[bold green]Kamu beristirahat di dekat api unggun. "
-        f"+{player['hp'] - before_hp} HP, +{player['sp'] - before_sp} SP — HP & SP pulih penuh.[/bold green]"
+    persen = int(CAMP_HEAL_RATIO * 100)
+    hasil = (
+        f"[bold green]Kamu beristirahat di dekat api unggun. {persen}% tenagamu pulih: "
+        f"+{player['hp'] - before_hp} HP, +{player['sp'] - before_sp} SP.[/bold green]\n"
+        f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
+        f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]"
     )
+
+    def header():
+        tampilkan_panel(
+            "Di ujung jalan, sebuah api unggun tua masih menyala di antara akar pohon raksasa. "
+            "Beberapa petualang sebelummu pernah beristirahat di sini.\n"
+            f"[italic]{boss['camp_hint']}[/italic]\n\n"
+            "[dim]Inilah tempat terakhir untuk bersiap. Setelah ini tidak ada jalan pulang.[/dim]\n\n"
+            + hasil,
+            judul="CAMP TERAKHIR",
+            warna="green",
+        )
+
+    ulang = False
     while True:
+        segarkan(header=header, ulang=ulang)
+        ulang = True
         choice = pilih_menu("Siap menghadapi boss?", ["Periksa Inventory", "Hadapi Boss"])
         if choice == "Periksa Inventory":
             show_inventory_menu(player)
+            ulang = False
         else:
             return
 
 
 def run_expedition(player):
     """Satu ekspedisi ke hutan.
-    Return 'victory', 'rescued', 'dead', 'village' (mundur sukarela), atau 'quit'."""
+    Return 'victory', 'rescued', 'dead', 'village' (pulang lewat Camp), atau 'quit'."""
     boss = next(b for b in bosses if b["name"] == player["boss"])
 
     start = player["adventure_stage"] + 1
+    ulang = False
     for stage in range(start, ADVENTURE_STAGES + 1):
-        tampilkan_panel(
-            f"Chapter Route  •  Stage {stage}/{ADVENTURE_STAGES}\n"
-            "Perjalanan berlanjut...",
-            judul="THE FORGOTTEN ROAD",
-            warna="cyan",
+        segarkan(
+            header=lambda: tampilkan_panel(
+                f"Chapter Route  •  Stage {stage}/{ADVENTURE_STAGES}\n"
+                "Perjalanan berlanjut...",
+                judul="THE FORGOTTEN ROAD",
+                warna="cyan",
+            ),
+            ulang=ulang,
         )
 
         outcome = run_random_encounter(player, stage)
@@ -118,19 +150,25 @@ def run_expedition(player):
 
         player["adventure_stage"] = stage
 
+        if outcome == "village":
+            # Pulang lewat Camp: stage ini dianggap selesai, progres tersimpan.
+            return "village"
+
         # Preparation diberikan setelah battle maupun event agar ritme perjalanan tidak monoton.
         action = preparation(player)
-        if action == "village":
-            return "village"
         if action == "quit":
             return "quit"
+        ulang = True  # tampilkan "Rest: +HP/+SP" di bawah judul stage berikutnya
 
     camp_before_boss(player, boss)
 
-    tampilkan_panel(
-        f"{boss['intro']}\n[bold red]{boss['name']} adalah penguasa terakhir Hutan Terlupakan.[/bold red]",
-        judul="FINAL ENCOUNTER",
-        warna="red",
+    segarkan(
+        header=lambda: tampilkan_panel(
+            f"{boss['intro']}\n[bold red]{boss['name']} adalah penguasa terakhir Hutan Terlupakan.[/bold red]",
+            judul="FINAL ENCOUNTER",
+            warna="red",
+        ),
+        ulang=False,
     )
     if battle(player, boss, is_boss=True):
         return "victory"
@@ -138,6 +176,7 @@ def run_expedition(player):
 
 
 def start_adventure():
+    bersihkan()
     player = create_player()
     player["boss"] = random.choice(bosses)["name"]
     result = "Defeat"
@@ -147,10 +186,12 @@ def start_adventure():
         "Warga bercerita tentang monster yang kian berani, dan sesuatu yang jauh lebih besar "
         "bersembunyi di jantung hutan.\n\n"
         "[dim]Belanja di toko, tempa senjatamu, dan ambil misi dari papan desa sebelum berangkat.\n"
-        f"Kamu punya {MAX_LIVES} nyawa. Kalau tumbang di hutan, seseorang mungkin akan menolongmu... sekali saja.[/dim]",
+        f"Kamu punya {MAX_LIVES} nyawa. Kalau tumbang di hutan, seseorang mungkin akan menolongmu... sekali saja.\n"
+        f"Di dalam hutan, kamu hanya bisa pulang ke desa lewat Camp di Stage {CAMP_STAGE}.[/dim]",
         judul="THE JOURNEY BEGINS",
         warna="gold1",
     )
+    tekan_enter()
 
     while True:
         if village_menu(player) == "quit":
@@ -170,8 +211,10 @@ def start_adventure():
         # 'rescued' dan 'village' -> kembali ke desa.
 
     add_leaderboard(player, result)
+    if result != "Defeat":
+        bersihkan()  # pada game over, panel GAME OVER tetap terlihat di atas laporan
     adventure_report(player, result)
-    console.input("\n[dim]Tekan Enter untuk kembali ke menu utama...[/dim]")
+    tekan_enter("Tekan Enter untuk kembali ke menu utama...")
 
 
 def main():

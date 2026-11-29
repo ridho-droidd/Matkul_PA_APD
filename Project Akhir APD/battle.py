@@ -1,16 +1,20 @@
 import random
 from copy import deepcopy
 from config import (
-    BASE_ATTACK, PLAYER_CRIT_CHANCE, PLAYER_CRIT_MULT, STAGE_TIER_WEIGHTS,
+    BASE_ATTACK, PLAYER_CRIT_CHANCE, PLAYER_CRIT_MULT, STAGE_TIER_WEIGHTS, CAMP_STAGE,
     POTION_DROP_CHANCE, DEFEND_REDUCTION, DEFEND_SP_GAIN, QUEST_TARGET_CHANCE,
+    MULTIHIT_DEFENSE_FACTOR,
 )
 from data import (
-    skills, weapons, enemies, quests_by_id, TRAIT_LABELS, CHARGE_MULTIPLIER, ENRAGE_MULTIPLIER,
+    class_skills, weapons, enemies, quests_by_id, TRAIT_LABELS, CHARGE_MULTIPLIER, ENRAGE_MULTIPLIER,
 )
 from inventori import use_potion, add_item
 from player import show_status, add_exp
 from quests import update_quests
-from ui import pilih_menu, console, tampilkan_panel, tampilkan_status_ringkas, konfirmasi
+from ui import (
+    pilih_menu, console, tampilkan_panel, tampilkan_status_ringkas, konfirmasi,
+    segarkan, tekan_enter,
+)
 
 
 def _quest_targets(player, max_tier):
@@ -61,13 +65,20 @@ def _new_state():
     }
 
 
-def _damage_foe(foe, raw):
-    """Terapkan damage pemain ke musuh (dengan peluang menghindar). Return damage final."""
+def _damage_foe(foe, hits):
+    """Terapkan damage pemain ke musuh (dengan peluang menghindar).
+    hits = daftar damage mentah per hit. Satu hit: dikurangi DEF penuh.
+    Multi-hit: tiap hit dikurangi sebagian DEF (MULTIHIT_DEFENSE_FACTOR). Return damage final."""
     dodge = foe.get("traits", {}).get("dodge", 0)
     if dodge and random.random() < dodge:
         console.print(f"[yellow]{foe['name']} menghindar dengan lincah! Seranganmu meleset.[/yellow]")
         return 0
-    damage = max(1, raw - foe.get("defense", 0))
+    defense = foe.get("defense", 0)
+    if len(hits) == 1:
+        damage = max(1, hits[0] - defense)
+    else:
+        per_hit = int(defense * MULTIHIT_DEFENSE_FACTOR)
+        damage = sum(max(1, hit - per_hit) for hit in hits)
     foe["current_hp"] = max(0, foe["current_hp"] - damage)
     return damage
 
@@ -75,27 +86,45 @@ def _damage_foe(foe, raw):
 def _player_attack(player, foe):
     weapon_damage = weapons.get(player["weapon"], {}).get("damage", 0)
     raw = (BASE_ATTACK + weapon_damage + player.get("atk", 0)) * random.uniform(0.9, 1.1)
-    crit = random.random() < PLAYER_CRIT_CHANCE
+    crit = random.random() < player.get("crit_chance", PLAYER_CRIT_CHANCE)
     if crit:
         raw *= PLAYER_CRIT_MULT
-    damage = _damage_foe(foe, int(raw))
+    damage = _damage_foe(foe, [int(raw)])
     if damage:
         tag = " [bold yellow]KRITIKAL![/bold yellow]" if crit else ""
         console.print(f"[green]Kamu menyerang {foe['name']} dan memberi {damage} damage.[/green]{tag}")
 
 
-def _player_skill(player, foe, skill_name):
-    skill = skills[skill_name]
+def _skills_of(player):
+    return class_skills.get(player.get("class", "Warrior"), class_skills["Warrior"])
+
+
+def _skill_label(name, skill, level):
+    dmg = f"{skill['damage']}x{skill['hits']}" if skill.get("hits", 1) > 1 else f"{skill['damage']}"
+    if skill.get("crit"):
+        dmg += " (crit pasti)"
+    if level < skill.get("unlock", 1):
+        return f"{name} - terkunci, terbuka di Level {skill['unlock']}"
+    return f"{name} - {dmg} DMG / {skill['cost']} SP"
+
+
+def _player_skill(player, foe, skill_name, skill):
     player["sp"] -= skill["cost"]
-    raw = int(skill["damage"] * random.uniform(0.95, 1.05))
-    damage = _damage_foe(foe, raw)
+    hits = skill.get("hits", 1)
+    rolls = [int(skill["damage"] * random.uniform(0.95, 1.05)) for _ in range(hits)]
+    damage = _damage_foe(foe, rolls)  # dodge dicek sekali untuk seluruh skill
     if damage:
-        console.print(f"[bold magenta]{skill_name}![/bold magenta] Damage: {damage}")
+        tag = " [bold yellow]KRITIKAL![/bold yellow]" if skill.get("crit") else ""
+        detail = f" ({hits} hit)" if hits > 1 else ""
+        console.print(f"[bold magenta]{skill_name}![/bold magenta]{detail} Damage: {damage}{tag}")
 
 
 def _enemy_hit(player, foe, state, multiplier=1.0):
     """Satu pukulan musuh. Return damage yang diterima pemain."""
     traits = foe.get("traits", {})
+    if random.random() < player.get("dodge_chance", 0):
+        console.print(f"[cyan]Kamu menghindari serangan {foe['name']}![/cyan]")
+        return 0
     base = foe["damage"] * multiplier * random.uniform(0.9, 1.1)
     if state["enraged"]:
         base *= ENRAGE_MULTIPLIER
@@ -158,7 +187,7 @@ def _enemy_turn(player, foe, state):
         damage = _enemy_hit(player, foe, state, multiplier * (0.6 if index else 1.0))
         if player["hp"] <= 0:
             return
-        if index == 0:
+        if index == 0 and damage > 0:
             _apply_on_hit_effects(player, foe, state, damage)
     _tick_poison(player, state)
 
@@ -186,24 +215,44 @@ def _tick_poison(player, state):
         console.print(f"[green]{state['poison_label']} menggerogotimu: -{state['poison_dmg']} HP.[/green]")
 
 
+def _header_battle(foe, is_boss, pembuka=False):
+    """Panel ringkas musuh di bagian atas layar battle."""
+    trait_line = describe_traits(foe)
+    teks = f"[bold red]{foe['name']}[/bold red]"
+    if pembuka:
+        teks += " — " + (foe.get("intro") or f"{foe['name']} menghadang perjalananmu!")
+    teks += f"\nHP: {foe['hp']}  •  ATK: {foe['damage']}  •  DEF: {foe.get('defense', 0)}"
+    if trait_line:
+        teks += f"\n[dim]Sifat: {trait_line}[/dim]"
+    tampilkan_panel(teks, judul="BOSS BATTLE" if is_boss else "BATTLE", warna="red")
+
+
 def battle(player, enemy, is_boss=False):
     foe = deepcopy(enemy)
     foe["current_hp"] = foe["hp"]
     state = _new_state()
-
-    trait_line = describe_traits(foe)
-    intro = foe.get("intro") or f"{foe['name']} menghadang perjalananmu!"
-    tampilkan_panel(
-        f"[bold red]{foe['name']}[/bold red] — {intro}\n"
-        f"HP: {foe['hp']}  •  ATK: {foe['damage']}  •  DEF: {foe.get('defense', 0)}"
-        + (f"\n[dim]Sifat: {trait_line}[/dim]" if trait_line else ""),
-        judul="BOSS BATTLE" if is_boss else "BATTLE START",
-        warna="red",
-    )
+    pertama = True
 
     while foe["current_hp"] > 0 and player["hp"] > 0:
         state["defending"] = False
-        tampilkan_status_ringkas(player, foe, state)
+
+        def status():
+            tampilkan_status_ringkas(player, foe, state)
+
+        if pertama:
+            # Layar sebelumnya (judul stage / ambush / final encounter) masih relevan: jangan di-clear.
+            segarkan(
+                header=lambda: _header_battle(foe, is_boss, pembuka=True),
+                ulang=False, setelah=status, bersih=False,
+            )
+            pertama = False
+        else:
+            # Tiap giliran: layar bersih, hanya log giliran sebelumnya + status terkini.
+            segarkan(
+                header=lambda: _header_battle(foe, is_boss),
+                ulang=True, setelah=status,
+            )
+
         choice = pilih_menu(
             "Giliranmu — pilih tindakan:",
             ["Attack", "Skill", "Defend", "Open Inventory", "Check Status", "Give Up"],
@@ -215,20 +264,20 @@ def battle(player, enemy, is_boss=False):
             used_turn = True
 
         elif choice == "Skill":
-            skill_names = list(skills)
-            selected = pilih_menu(
-                "Pilih skill:",
-                [
-                    f"{name} — {skills[name]['damage']} DMG / {skills[name]['cost']} SP"
-                    for name in skill_names
-                ] + ["Kembali"],
-            )
+            daftar = _skills_of(player)
+            labels = {
+                _skill_label(name, sk, player["level"]): name for name, sk in daftar.items()
+            }
+            selected = pilih_menu("Pilih skill:", list(labels) + ["Kembali"])
             if selected != "Kembali":
-                skill_name = selected.split(" — ")[0]
-                if player["sp"] < skills[skill_name]["cost"]:
+                skill_name = labels[selected]
+                skill = daftar[skill_name]
+                if player["level"] < skill.get("unlock", 1):
+                    console.print(f"[yellow]{skill_name} baru terbuka di Level {skill['unlock']}.[/yellow]")
+                elif player["sp"] < skill["cost"]:
                     console.print("[yellow]SP tidak cukup. Pilih tindakan lain.[/yellow]")
                 else:
-                    _player_skill(player, foe, skill_name)
+                    _player_skill(player, foe, skill_name, skill)
                     used_turn = True
 
         elif choice == "Defend":
@@ -280,23 +329,31 @@ def battle(player, enemy, is_boss=False):
     console.print(reward)
 
     update_quests(player, foe["name"])
+    tekan_enter()
     return True
 
 
 def preparation(player):
-    """Fase persiapan antar-stage. Return 'continue', 'village', atau 'quit'."""
-    while True:
+    """Fase persiapan antar-stage. Return 'continue' atau 'quit'.
+    Kembali ke desa TIDAK bisa dari sini; hanya lewat event Camp acak di perjalanan."""
+
+    def header():
         tampilkan_panel(
             f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
             f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]\n"
             "Tarik napas. Periksa perlengkapan sebelum melanjutkan.\n"
-            "[dim]Kembali ke desa tidak mengurangi nyawa; progres stage tetap tersimpan.[/dim]",
+            f"[dim]Kembali ke desa hanya bisa lewat Camp di Stage {CAMP_STAGE}.[/dim]",
             judul="PREPARATION PHASE",
             warna="blue",
         )
+
+    ulang = False
+    while True:
+        segarkan(header=header, ulang=ulang)
+        ulang = True
         choice = pilih_menu(
             "Apa yang ingin kamu lakukan?",
-            ["Lanjut", "Cek Inventory", "Cek Status", "Kembali ke Desa", "Give Up"],
+            ["Lanjut", "Cek Inventory", "Cek Status", "Give Up"],
         )
         if choice == "Lanjut":
             old_hp, old_sp = player["hp"], player["sp"]
@@ -309,10 +366,9 @@ def preparation(player):
             return "continue"
         if choice == "Cek Inventory":
             show_inventory_menu(player)
+            ulang = False
         elif choice == "Cek Status":
             show_status(player)
-        elif choice == "Kembali ke Desa":
-            return "village"
         elif choice == "Give Up":
             if konfirmasi("Yakin ingin mengakhiri petualangan?", default=False):
                 return "quit"
@@ -320,12 +376,15 @@ def preparation(player):
 
 def show_inventory_menu(player):
     from inventori import show_inventory, use_potion, equip_weapon
+    ulang = False
     while True:
-        show_inventory(player)
+        segarkan(header=lambda: show_inventory(player), ulang=ulang)
+        ulang = True
         choice = pilih_menu("Inventory:", ["Gunakan Potion", "Ganti Weapon", "Kembali"])
         if choice == "Gunakan Potion":
             use_potion(player)
         elif choice == "Ganti Weapon":
             equip_weapon(player)
         else:
+            console.ambil_catatan()
             break

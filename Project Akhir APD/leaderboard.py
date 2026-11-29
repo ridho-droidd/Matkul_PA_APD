@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from ui import pilih_menu, input_teks, console, tampilkan_panel
+from ui import pilih_menu, input_teks, console, tampilkan_panel, segarkan
 from rich.table import Table
 from rich import box
 
@@ -106,7 +106,10 @@ def search_player():
 
 
 def leaderboard_menu():
+    ulang = False
     while True:
+        segarkan(ulang=ulang)
+        ulang = True
         choice = pilih_menu(
             "Leaderboard:",
             ["Lihat Leaderboard", "Cari Pemain", "Kembali"],
