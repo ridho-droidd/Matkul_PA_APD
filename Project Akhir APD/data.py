@@ -2,19 +2,19 @@
 # crit/dodge = peluang (0.25 = 25%). atk = bonus damage serangan biasa.
 classes = {
     "Warrior": {
-        "hp": 260, "sp": 100, "atk": 8, "crit": 0.05, "dodge": 0.00,
+        "hp": 260, "sp": 100, "atk": 8, "crit": 0.08, "dodge": 0.00,
         "tagline": "HP dan ATK tinggi",
-        "description": "Perlu di nerf fr.",
+        "description": "Petarung garis depan. Tahan banting dan pukulannya berat.",
     },
     "Ranger": {
-        "hp": 180, "sp": 100, "atk": 2, "crit": 0.30, "dodge": 0.15,
+        "hp": 200, "sp": 100, "atk": 2, "crit": 0.30, "dodge": 0.15,
         "tagline": "Crit dan dodge tinggi",
-        "description": "Panah dan Crit.",
+        "description": "Lincah dan sering mengenai titik lemah musuh.",
     },
     "Mage": {
         "hp": 150, "sp": 200, "atk": 0, "crit": 0.10, "dodge": 0.05,
         "tagline": "SP besar, HP agak rendah",
-        "description": "Glass Cannon.",
+        "description": "Rapuh, tapi punya cadangan SP untuk banyak skill.",
     },
 }
 
@@ -23,14 +23,14 @@ classes = {
 # unlock = level minimal, crit = True berarti selalu kritikal (damage sudah termasuk crit).
 class_skills = {
     "Warrior": {
-        "Double Slash": {"damage": 30, "hits": 2, "cost": 30, "unlock": 1},
-        "Headsplitter": {"damage": 95, "hits": 1, "cost": 60, "unlock": 1},
-        "Carnage": {"damage": 25, "hits": 7, "cost": 100, "unlock": 4},
+        "Double Slash": {"damage": 30, "hits": 2, "cost": 20, "unlock": 1},
+        "Headsplitter": {"damage": 95, "hits": 1, "cost": 50, "unlock": 1},
+        "Carnage": {"damage": 20, "hits": 7, "cost": 90, "unlock": 4},
     },
     "Ranger": {
-        "Volley Shot": {"damage": 40, "hits": 2, "cost": 20, "unlock": 1},
-        "Giant Hunter": {"damage": 70, "hits": 1, "cost": 40, "unlock": 1},
-        "Chronos Rose": {"damage": 180, "hits": 1, "cost": 80, "unlock": 4, "crit": True},
+        "Volley Shot": {"damage": 40, "hits": 1, "cost": 10, "unlock": 1},
+        "Giant Hunter": {"damage": 70, "hits": 1, "cost": 30, "unlock": 1},
+        "Chronos Rose": {"damage": 180, "hits": 1, "cost": 70, "unlock": 4, "crit": True},
     },
     "Mage": {
         "Magic Missiles": {"damage": 20, "hits": 3, "cost": 15, "unlock": 1},
@@ -143,7 +143,7 @@ bosses = [
 ]
 
 # Pengali damage saat serangan berat (charge) dilepaskan.
-CHARGE_MULTIPLIER = 1.8
+CHARGE_MULTIPLIER = 2.0
 ENRAGE_MULTIPLIER = 1.3
 
 levels = (

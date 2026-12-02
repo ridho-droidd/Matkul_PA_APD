@@ -1,10 +1,57 @@
-from InquirerPy import inquirer
-from InquirerPy.separator import Separator
+try:
+    from InquirerPy import inquirer
+except ImportError:  # tanpa InquirerPy game tetap jalan lewat mode ketik
+    inquirer = None
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.progress import Progress, BarColumn, TextColumn
 from rich import box
+
+
+# Mode input yang dipilih pemain saat game dimulai.
+MODE_ARROW = "arrow"   # menu dengan panah atas/bawah + Enter (InquirerPy)
+MODE_KETIK = "ketik"   # ketik nomor/teks + Enter (input() dan print() bawaan Python)
+_mode = {"nilai": MODE_ARROW}
+
+# Set: jawaban yang dianggap "ya" / "tidak" pada konfirmasi (pencarian di set cepat dan tanpa duplikat).
+JAWABAN_YA = {"y", "ya"}
+JAWABAN_TIDAK = {"n", "t", "tidak"}
+
+
+def mode_input():
+    return _mode["nilai"]
+
+
+def set_mode_input(mode):
+    """Pasang mode input. Tanpa InquirerPy, mode arrow otomatis diganti mode ketik."""
+    if mode == MODE_ARROW and inquirer is None:
+        mode = MODE_KETIK
+    _mode["nilai"] = mode
+
+
+def pilih_mode_input():
+    """Tanya pemain mau input pakai panah atau ketik. Selalu memakai input() dan print()
+    bawaan supaya tetap jalan walaupun InquirerPy tidak terpasang."""
+    if inquirer is None:
+        print("InquirerPy tidak terpasang, game memakai mode ketik (nomor + Enter).")
+        set_mode_input(MODE_KETIK)
+        return
+    print("\nPilih cara input:")
+    print("  1. Arrow  : tombol panah atas/bawah lalu Enter")
+    print("  2. Ketik  : ketik nomor menu lalu Enter")
+    while True:
+        jawab = input("Ketik 1 atau 2 lalu Enter [1]: ").strip()
+        try:
+            if jawab == "":
+                jawab = "1"  # Enter kosong = pilihan bawaan
+            if jawab not in ("1", "2"):
+                raise ValueError("Pilihan harus 1 atau 2.")
+        except ValueError as error:
+            print(error)
+            continue
+        break
+    set_mode_input(MODE_ARROW if jawab == "1" else MODE_KETIK)
 
 
 class GameConsole(Console):
@@ -17,11 +64,22 @@ class GameConsole(Console):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._catatan = None
+        # Console tanpa warna, dipakai mode ketik untuk menyusun teks yang lalu dicetak dengan print().
+        self._polos = Console(color_system=None, highlight=False)
 
     def print(self, *objects, **kwargs):
         if self._catatan is not None:
             self._catatan.append((objects, kwargs))
-        super().print(*objects, **kwargs)
+        self.cetak(*objects, **kwargs)
+
+    def cetak(self, *objects, **kwargs):
+        """Tampilkan ke layar. Mode ketik: susun teks polos lalu cetak dengan print() bawaan."""
+        if mode_input() == MODE_KETIK:
+            with self._polos.capture() as hasil:
+                self._polos.print(*objects, **kwargs)
+            print(hasil.get(), end="")
+        else:
+            super().print(*objects, **kwargs)
 
     def mulai_catatan(self):
         self._catatan = []
@@ -51,7 +109,7 @@ def segarkan(header=None, ulang=True, setelah=None, bersih=True):
     if header:
         header()
     for objects, kwargs in sisa:
-        Console.print(console, *objects, **kwargs)
+        console.cetak(*objects, **kwargs)
     if setelah:
         setelah()
     console.mulai_catatan()
@@ -65,13 +123,41 @@ def bersihkan():
 def tekan_enter(pesan="Tekan Enter untuk lanjut..."):
     simpan, console._catatan = console._catatan, None
     try:
-        console.input(f"\n[dim]{pesan}[/dim]")
+        if mode_input() == MODE_KETIK:
+            input(f"\n{pesan}")
+        else:
+            console.input(f"\n[dim]{pesan}[/dim]")
     finally:
         console._catatan = simpan
 
 
+def _pilih_ketik(pesan, pilihan):
+    """Menu mode ketik: tampilkan daftar bernomor, pemain mengetik nomor lalu Enter."""
+    pilihan = list(pilihan)
+    print(f"\n{pesan}")
+    for nomor, teks in enumerate(pilihan, start=1):
+        print(f"  {nomor}. {teks}")
+    while True:
+        jawab = input(f"Ketik nomor (1-{len(pilihan)}) lalu Enter: ").strip()
+        try:
+            if not jawab:
+                raise ValueError("Pilihan tidak boleh kosong.")
+            try:
+                nomor = int(jawab)
+            except ValueError:
+                raise ValueError("Ketik angka sesuai nomor menu.") from None
+            if not 1 <= nomor <= len(pilihan):
+                raise ValueError(f"Nomor harus antara 1 dan {len(pilihan)}.")
+        except ValueError as error:
+            print(error)
+            continue
+        return pilihan[nomor - 1]
+
+
 def pilih_menu(pesan, pilihan):
-    """Menu keyboard: panah atas/bawah lalu Enter."""
+    """Menu: panah atas/bawah lalu Enter (mode arrow) atau ketik nomor lalu Enter (mode ketik)."""
+    if mode_input() == MODE_KETIK:
+        return _pilih_ketik(pesan, pilihan)
     return inquirer.select(
         message=pesan,
         choices=pilihan,
@@ -82,6 +168,9 @@ def pilih_menu(pesan, pilihan):
 
 
 def input_teks(pesan, default=""):
+    if mode_input() == MODE_KETIK:
+        jawab = input(f"{pesan}: ").strip()
+        return jawab or default
     return inquirer.text(
         message=pesan,
         default=default,
@@ -89,8 +178,41 @@ def input_teks(pesan, default=""):
     ).execute().strip()
 
 
+def input_jumlah(pesan, maksimal):
+    """Minta jumlah (bilangan bulat 0..maksimal). Tidak boleh kosong dan harus angka.
+    Input salah menampilkan pesan error lalu diminta ulang. 0 = batal."""
+    while True:
+        teks = input_teks(f"{pesan} (maks {maksimal}, 0 untuk batal)")
+        try:
+            if not teks:
+                raise ValueError("Jumlah tidak boleh kosong.")
+            try:
+                jumlah = int(teks)
+            except ValueError:
+                raise ValueError("Jumlah harus berupa angka bulat.") from None
+            if jumlah < 0:
+                raise ValueError("Jumlah tidak boleh negatif.")
+            if jumlah > maksimal:
+                raise ValueError(f"Jumlah terlalu banyak, maksimal {maksimal}.")
+        except ValueError as error:
+            console.print(f"[red]{error}[/red]")
+            continue
+        return jumlah
+
+
 def konfirmasi(pesan, default=True):
-    return inquirer.confirm(message=pesan, default=default).execute()
+    if mode_input() != MODE_KETIK:
+        return inquirer.confirm(message=pesan, default=default).execute()
+    petunjuk = "Y/n" if default else "y/N"
+    while True:
+        jawab = input(f"{pesan} [{petunjuk}]: ").strip().lower()
+        if not jawab:
+            return default
+        if jawab in JAWABAN_YA:
+            return True
+        if jawab in JAWABAN_TIDAK:
+            return False
+        print("Ketik y (ya) atau n (tidak).")
 
 
 def tampilkan_panel(teks, judul=None, warna="cyan"):

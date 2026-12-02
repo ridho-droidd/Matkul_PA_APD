@@ -1,10 +1,10 @@
-from config import ADVENTURE_STAGES, INN_PRICE
+from config import INN_PRICE
 from data import potions, weapons
 from battle import show_inventory_menu
 from inventori import add_item
 from player import show_status
 from quests import quest_board, is_complete
-from ui import pilih_menu, console, tampilkan_panel, konfirmasi, lives_text, segarkan
+from ui import pilih_menu, console, tampilkan_panel, konfirmasi, lives_text, segarkan, input_jumlah
 
 VILLAGE_NAME = "Ashbrook"
 
@@ -33,12 +33,18 @@ def potion_shop(player):
             return
         name = labels[selected]
         price = potions[name]["cost"]
-        if player["gold"] < price:
+        maksimal = player["gold"] // price  # jumlah paling banyak yang mampu dibeli
+        if maksimal == 0:
             console.print("[red]Gold kamu tidak cukup.[/red]")
             continue
-        player["gold"] -= price
-        add_item(player, name, 1)
-        console.print(f"[green]Berhasil membeli {name}! (-{price} Gold)[/green]")
+        jumlah = input_jumlah(f"Berapa {name} yang ingin dibeli", maksimal)
+        if jumlah == 0:
+            console.print("[dim]Pembelian dibatalkan.[/dim]")
+            continue
+        total = price * jumlah
+        player["gold"] -= total
+        add_item(player, name, jumlah)
+        console.print(f"[green]Berhasil membeli {jumlah}x {name}! (-{total} Gold)[/green]")
 
 
 def blacksmith(player):
@@ -127,11 +133,8 @@ def village_menu(player):
     while True:
         segarkan(header=lambda: _header_village(player), ulang=ulang)
         ulang = True
-        stage = player["adventure_stage"]
-        if stage > 0:
-            go_label = f"Lanjutkan Ekspedisi (Stage {stage}/{ADVENTURE_STAGES} selesai)"
-        else:
-            go_label = "Masuk ke Hutan Terlupakan"
+        # Ekspedisi selalu dimulai dari Stage 1 setiap keluar dari desa.
+        go_label = "Masuk ke Hutan Terlupakan"
         choice = pilih_menu(
             "Apa yang ingin kamu lakukan?",
             [go_label, "Toko Potion", "Blacksmith", "Papan Misi", "Penginapan",

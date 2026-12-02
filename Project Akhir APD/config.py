@@ -16,11 +16,15 @@ MAX_LIVES = 2
 RESPAWN_HP_RATIO = 0.6
 RESPAWN_SP_RATIO = 0.5
 
-# Jumlah titik perjalanan sebelum camp & boss terakhir.
-ADVENTURE_STAGES = 10
+# Jumlah titik perjalanan sebelum camp & boss terakhir (default, bisa diubah di menu Pengaturan).
+ADVENTURE_STAGES = 12
+MIN_STAGES = 1
+MAX_STAGES = 12
 
 # Stage ini selalu berisi event Camp (satu-satunya kesempatan pulang ke desa).
-CAMP_STAGE = 5
+# Kalau jumlah stage lebih kecil dari angka ini, Camp tengah jalan tidak muncul.
+# Camp terakhir (sebelum boss) selalu ada dan tidak bisa pulang.
+CAMP_STAGE = 7
 
 # Peluang tipe encounter. Total bobot tidak harus 100.
 ENCOUNTER_WEIGHTS = {
@@ -29,17 +33,21 @@ ENCOUNTER_WEIGHTS = {
 }
 
 # Bobot tier musuh per stage(biar gak ez musuhnya): {stage: {tier: bobot}}.
+# Tabel ini dibuat untuk 12 stage. Kalau jumlah stage diubah di Pengaturan,
+# stage dipetakan secara proporsional (lihat settings.tier_weights_for).
 STAGE_TIER_WEIGHTS = {
     1: {1: 100},
-    2: {1: 75, 2: 25},
-    3: {1: 35, 2: 65},
-    4: {2: 75, 3: 25},
-    5: {2: 45, 3: 55},
-    6: {2: 40, 3: 60},
-    7: {2: 25, 3: 75},
-    8: {2: 15, 3: 85},
-    9: {3: 100},
-    10: {3: 100},
+    2: {1: 80, 2: 20},
+    3: {1: 50, 2: 50},
+    4: {1: 25, 2: 75},
+    5: {2: 75, 3: 25},
+    6: {2: 55, 3: 45},
+    7: {2: 45, 3: 55},
+    8: {2: 35, 3: 65},
+    9: {2: 25, 3: 75},
+    10: {2: 15, 3: 85},
+    11: {2: 10, 3: 90},
+    12: {3: 100},
 }
 
 # Peluang musuh menjatuhkan Health Potion setelah dikalahkan.

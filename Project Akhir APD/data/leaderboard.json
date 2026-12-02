@@ -1,13 +1,14 @@
 [
     {
-        "name": "Aria",
-        "kills": 3,
-        "boss_kills": 0,
-        "events_found": 3,
+        "name": "Admin",
+        "kills": 8,
+        "boss_kills": 1,
+        "events_found": 12,
         "quests_done": 0,
-        "gold": 145,
-        "exp": 80,
-        "score": 600,
-        "result": "Abandoned"
+        "gold": 472,
+        "exp": 823,
+        "score": 3895,
+        "result": "Victory",
+        "custom": true
     }
 ]

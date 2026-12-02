@@ -3,14 +3,20 @@ from config import (
     ATK_PER_LEVEL, RESPAWN_HP_RATIO, RESPAWN_SP_RATIO,
 )
 from data import levels, classes, class_skills
+from settings import get_class_stats, get_start_level
 from ui import input_teks, tampilkan_panel, console, lives_text, segarkan, pilih_menu
+
+# Bonus stat tiap naik level.
+LEVEL_HP_GAIN = 15
+LEVEL_SP_GAIN = 8
 
 
 def pilih_class():
     """Layar pemilihan class. Return nama class."""
     def header():
         blok = []
-        for nama, c in classes.items():
+        for nama in classes:
+            c = get_class_stats(nama)
             skill_teks = []
             for skill_nama, sk in class_skills[nama].items():
                 dmg = f"{sk['damage']}x{sk['hits']}" if sk["hits"] > 1 else str(sk["damage"])
@@ -30,6 +36,20 @@ def pilih_class():
     return labels[pilih_menu("Pilih class-mu:", list(labels))]
 
 
+def validasi_nama(name):
+    """Periksa nama petualang. Kalau tidak valid, raise ValueError berisi pesan kesalahan."""
+    name = name.strip()
+    if not name:
+        raise ValueError("Nama tidak boleh kosong.")
+    if len(name) < 3:
+        raise ValueError("Nama minimal 3 karakter.")
+    if len(name) > 18:
+        raise ValueError("Nama maksimal 18 karakter.")
+    if not name.replace(" ", "").isalnum():
+        raise ValueError("Gunakan huruf dan angka saja (spasi diperbolehkan).")
+    return name
+
+
 def create_player():
     tampilkan_panel(
         "[bold]Your story begins with a name.[/bold]\n"
@@ -38,20 +58,15 @@ def create_player():
         warna="gold1",
     )
     while True:
-        name = input_teks("Masukkan nama petualang")
-        if len(name) < 3:
-            console.print("[red]Nama minimal 3 karakter.[/red]")
-            continue
-        if len(name) > 18:
-            console.print("[red]Nama maksimal 18 karakter.[/red]")
-            continue
-        if not name.replace(" ", "").isalnum():
-            console.print("[red]Gunakan huruf dan angka saja (spasi diperbolehkan).[/red]")
+        try:
+            name = validasi_nama(input_teks("Masukkan nama petualang"))
+        except ValueError as error:
+            console.print(f"[red]{error}[/red]")
             continue
         break
 
     class_name = pilih_class()
-    c = classes[class_name]
+    c = get_class_stats(class_name)
 
     player = {
         "name": name.title(),
@@ -83,8 +98,25 @@ def create_player():
         "quests": {"active": [], "completed": []},
         "boss": None,
     }
+    apply_start_level(player, get_start_level())
     console.print(f"\n[bold green]Selamat datang, {player['name']} sang {class_name}![/bold green]")
+    if player["level"] > 1:
+        console.print(
+            f"[dim]Level awal {player['level']} ({player['level_name']}) dari menu Pengaturan.[/dim]"
+        )
     return player
+
+
+def apply_start_level(player, level):
+    """Naikkan karakter baru ke level tertentu (bonus stat sama seperti naik level biasa)."""
+    level = max(1, min(len(levels), level))
+    gained = level - 1
+    player["exp"] = levels[level - 1]["exp"]
+    player["max_hp"] += LEVEL_HP_GAIN * gained
+    player["max_sp"] += LEVEL_SP_GAIN * gained
+    player["atk"] += ATK_PER_LEVEL * gained
+    player["hp"], player["sp"] = player["max_hp"], player["max_sp"]
+    check_level(player)
 
 
 def ensure_player_fields(player):
@@ -122,11 +154,11 @@ def add_exp(player, amount):
     new_name = check_level(player)
     if player["level"] > old_level:
         gained = player["level"] - old_level
-        player["max_hp"] += 15 * gained
-        player["max_sp"] += 8 * gained
+        player["max_hp"] += LEVEL_HP_GAIN * gained
+        player["max_sp"] += LEVEL_SP_GAIN * gained
         player["atk"] += ATK_PER_LEVEL * gained
-        player["hp"] = min(player["max_hp"], player["hp"] + 15 * gained)
-        player["sp"] = min(player["max_sp"], player["sp"] + 8 * gained)
+        player["hp"] = min(player["max_hp"], player["hp"] + LEVEL_HP_GAIN * gained)
+        player["sp"] = min(player["max_sp"], player["sp"] + LEVEL_SP_GAIN * gained)
         console.print(
             f"[bold gold1]LEVEL UP![/bold gold1] "
             f"{new_name} — HP/SP maksimum dan ATK meningkat."

@@ -1,0 +1,11 @@
+{
+    "stages": 12,
+    "start_level": 4,
+    "class_stats": {
+        "Ranger": {
+            "crit": 0.6,
+            "atk": 10,
+            "sp": 200
+        }
+    }
+}

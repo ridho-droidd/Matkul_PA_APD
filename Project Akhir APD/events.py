@@ -2,8 +2,8 @@ import random
 from data import potions, weapons
 from inventori import add_item
 from battle import battle, pick_enemy, show_inventory_menu
-from config import MID_CAMP_HEAL_RATIO, CAMP_STAGE
-from ui import pilih_menu, console, tampilkan_panel, segarkan
+from config import MID_CAMP_HEAL_RATIO
+from ui import pilih_menu, console, tampilkan_panel, segarkan, input_jumlah
 
 
 def random_event(player):
@@ -90,6 +90,19 @@ def wandering_merchant(player):
         return "peaceful"
 
     name, price, kind = catalog[selected]
+    if kind == "item":
+        maksimal = player["gold"] // price
+        if maksimal == 0:
+            console.print("[red]Gold kamu tidak cukup.[/red]")
+            return "peaceful"
+        jumlah = input_jumlah(f"Berapa {name} yang ingin dibeli", maksimal)
+        if jumlah == 0:
+            console.print("[dim]Pembelian dibatalkan.[/dim]")
+        else:
+            player["gold"] -= price * jumlah
+            add_item(player, name, jumlah)
+            console.print(f"[green]Berhasil membeli {jumlah}x {name}! (-{price * jumlah} Gold)[/green]")
+        return "peaceful"
     if player["gold"] < price:
         console.print("[red]Gold kamu tidak cukup.[/red]")
     elif kind == "weapon" and name in player["weapons"]:
@@ -145,8 +158,9 @@ def hidden_trap(player):
 
 
 def quiet_camp(player):
-    """Event Camp tetap di CAMP_STAGE: pulihkan 25% HP & SP maksimum.
-    Satu-satunya tempat di dalam hutan untuk memilih kembali ke desa (progres stage tersimpan).
+    """Event Camp tetap di stage Camp tengah jalan: pulihkan 25% HP & SP maksimum.
+    Satu-satunya tempat di dalam hutan untuk memilih kembali ke desa.
+    Kalau pulang, ekspedisi berikutnya dimulai lagi dari Stage 1.
     Return 'village' atau 'peaceful'."""
     before_hp, before_sp = player["hp"], player["sp"]
     player["hp"] = min(player["max_hp"], player["hp"] + int(player["max_hp"] * MID_CAMP_HEAL_RATIO))
@@ -160,7 +174,8 @@ def quiet_camp(player):
             f"+{player['hp'] - before_hp} HP, +{player['sp'] - before_sp} SP.[/green]\n"
             f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
             f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]\n"
-            "[dim]Ini kesempatanmu untuk pulang ke desa tanpa kehilangan nyawa.[/dim]",
+            "[dim]Ini kesempatanmu pulang ke desa tanpa kehilangan nyawa. "
+            "Tapi ekspedisi berikutnya akan dimulai lagi dari Stage 1.[/dim]",
             judul="CAMP",
             warna="green",
         )

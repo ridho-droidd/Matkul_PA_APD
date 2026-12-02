@@ -7,15 +7,16 @@ from events import random_event, quiet_camp
 from village import village_menu, VILLAGE_NAME
 from ui import (
     pilih_menu, tampilkan_judul, tampilkan_panel, console, lives_text,
-    segarkan, bersihkan, tekan_enter,
+    segarkan, bersihkan, tekan_enter, pilih_mode_input,
 )
-from config import ADVENTURE_STAGES, ENCOUNTER_WEIGHTS, CAMP_HEAL_RATIO, MAX_LIVES, CAMP_STAGE
+from settings import get_stage_count, mid_camp_stage, settings_menu
+from config import ENCOUNTER_WEIGHTS, CAMP_HEAL_RATIO, MAX_LIVES
 
 
 def run_random_encounter(player, stage):
-    """Encounter stage: battle atau event non-combat. Stage CAMP_STAGE selalu Camp.
+    """Encounter stage: battle atau event non-combat. Stage Camp tengah jalan selalu Camp.
     Return 'won', 'event', 'defeat', atau 'village' (pulang lewat Camp)."""
-    if stage == CAMP_STAGE:
+    if stage == mid_camp_stage():
         player["events_found"] += 1
         if quiet_camp(player) == "village":
             return "village"
@@ -47,11 +48,14 @@ def run_random_encounter(player, stage):
 
 
 def adventure_report(player, result):
+    # Set: membuang duplikat, jadi hanya tersisa jenis monster yang berbeda.
+    monster_unik = sorted(set(player["defeated"]))
     tampilkan_panel(
         f"Adventurer: [bold]{player['name']}[/bold]\n"
         f"Result: [bold]{result}[/bold]\n"
         f"Nyawa tersisa: {lives_text(player)}\n"
         f"Enemies defeated: {player['kills']}\n"
+        f"Jenis monster berbeda: {len(monster_unik)} ({', '.join(monster_unik) or '-'})\n"
         f"Bosses defeated: {player['boss_kills']}\n"
         f"Quests completed: {len(player['quests']['completed'])}\n"
         f"Events discovered: {player['events_found']}\n"
@@ -131,12 +135,13 @@ def run_expedition(player):
     Return 'victory', 'rescued', 'dead', 'village' (pulang lewat Camp), atau 'quit'."""
     boss = next(b for b in bosses if b["name"] == player["boss"])
 
+    total = get_stage_count()
     start = player["adventure_stage"] + 1
     ulang = False
-    for stage in range(start, ADVENTURE_STAGES + 1):
+    for stage in range(start, total + 1):
         segarkan(
             header=lambda: tampilkan_panel(
-                f"Chapter Route  •  Stage {stage}/{ADVENTURE_STAGES}\n"
+                f"Chapter Route  •  Stage {stage}/{total}\n"
                 "Perjalanan berlanjut...",
                 judul="THE FORGOTTEN ROAD",
                 warna="cyan",
@@ -148,11 +153,12 @@ def run_expedition(player):
         if outcome == "defeat" or player["hp"] <= 0:
             return handle_defeat(player)
 
-        player["adventure_stage"] = stage
-
         if outcome == "village":
-            # Pulang lewat Camp: stage ini dianggap selesai, progres tersimpan.
+            # Pulang lewat Camp: progres stage direset, ekspedisi berikutnya mulai dari Stage 1.
+            player["adventure_stage"] = 0
             return "village"
+
+        player["adventure_stage"] = stage
 
         # Preparation diberikan setelah battle maupun event agar ritme perjalanan tidak monoton.
         action = preparation(player)
@@ -180,6 +186,12 @@ def start_adventure():
     player = create_player()
     player["boss"] = random.choice(bosses)["name"]
     result = "Defeat"
+    camp = mid_camp_stage()
+    info_camp = (
+        f"Di dalam hutan, kamu hanya bisa pulang ke desa lewat Camp di Stage {camp} "
+        "(ekspedisi berikutnya mulai lagi dari Stage 1)."
+        if camp else "Ekspedisi ini terlalu pendek untuk punya Camp pulang ke desa."
+    )
 
     tampilkan_panel(
         f"Kamu tiba di desa [bold]{VILLAGE_NAME}[/bold], pintu gerbang menuju Hutan Terlupakan.\n"
@@ -187,7 +199,7 @@ def start_adventure():
         "bersembunyi di jantung hutan.\n\n"
         "[dim]Belanja di toko, tempa senjatamu, dan ambil misi dari papan desa sebelum berangkat.\n"
         f"Kamu punya {MAX_LIVES} nyawa. Kalau tumbang di hutan, seseorang mungkin akan menolongmu... sekali saja.\n"
-        f"Di dalam hutan, kamu hanya bisa pulang ke desa lewat Camp di Stage {CAMP_STAGE}.[/dim]",
+        f"{info_camp}[/dim]",
         judul="THE JOURNEY BEGINS",
         warna="gold1",
     )
@@ -218,6 +230,8 @@ def start_adventure():
 
 
 def main():
+    tampilkan_judul()
+    pilih_mode_input()  # arrow + Enter atau ketik nomor + Enter
     while True:
         tampilkan_judul()
         console.print("[bold]Selamat datang, petualang.[/bold]")
@@ -225,12 +239,14 @@ def main():
 
         choice = pilih_menu(
             "Pilih menu utama:",
-            ["Mulai Petualangan Baru", "Lihat Leaderboard", "Keluar"],
+            ["Mulai Petualangan Baru", "Lihat Leaderboard", "Pengaturan", "Keluar"],
         )
         if choice == "Mulai Petualangan Baru":
             start_adventure()
         elif choice == "Lihat Leaderboard":
             leaderboard_menu()
+        elif choice == "Pengaturan":
+            settings_menu()
         else:
             tampilkan_panel(
                 "[bold gold1]May your legacy never fade.[/bold gold1]",

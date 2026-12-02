@@ -1,7 +1,7 @@
 import random
 from copy import deepcopy
 from config import (
-    BASE_ATTACK, PLAYER_CRIT_CHANCE, PLAYER_CRIT_MULT, STAGE_TIER_WEIGHTS, CAMP_STAGE,
+    BASE_ATTACK, PLAYER_CRIT_CHANCE, PLAYER_CRIT_MULT,
     POTION_DROP_CHANCE, DEFEND_REDUCTION, DEFEND_SP_GAIN, QUEST_TARGET_CHANCE,
     MULTIHIT_DEFENSE_FACTOR,
 )
@@ -11,6 +11,7 @@ from data import (
 from inventori import use_potion, add_item
 from player import show_status, add_exp
 from quests import update_quests
+from settings import tier_weights_for, mid_camp_stage
 from ui import (
     pilih_menu, console, tampilkan_panel, tampilkan_status_ringkas, konfirmasi,
     segarkan, tekan_enter,
@@ -32,8 +33,7 @@ def _quest_targets(player, max_tier):
 
 def pick_enemy(stage, player=None):
     """Pilih musuh acak sesuai tier stage. Monster target misi aktif lebih sering muncul."""
-    stage = max(min(STAGE_TIER_WEIGHTS), min(stage, max(STAGE_TIER_WEIGHTS)))
-    weights = STAGE_TIER_WEIGHTS[stage]
+    weights = tier_weights_for(stage)
     if player is not None:
         wanted = _quest_targets(player, max(weights))
         if wanted and random.random() < QUEST_TARGET_CHANCE:
@@ -337,12 +337,18 @@ def preparation(player):
     """Fase persiapan antar-stage. Return 'continue' atau 'quit'.
     Kembali ke desa TIDAK bisa dari sini; hanya lewat event Camp acak di perjalanan."""
 
+    camp = mid_camp_stage()
+    info_camp = (
+        f"Kembali ke desa hanya bisa lewat Camp di Stage {camp}."
+        if camp else "Tidak ada Camp untuk pulang di ekspedisi sependek ini."
+    )
+
     def header():
         tampilkan_panel(
             f"HP: [green]{player['hp']}/{player['max_hp']}[/green]   "
             f"SP: [cyan]{player['sp']}/{player['max_sp']}[/cyan]\n"
             "Tarik napas. Periksa perlengkapan sebelum melanjutkan.\n"
-            f"[dim]Kembali ke desa hanya bisa lewat Camp di Stage {CAMP_STAGE}.[/dim]",
+            f"[dim]{info_camp}[/dim]",
             judul="PREPARATION PHASE",
             warna="blue",
         )
